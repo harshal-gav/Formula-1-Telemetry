@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { openf1 } from "@/lib/api/openf1";
 
-export function useOpenF1Sessions(year: number = 2024) {
+export function useOpenF1Sessions(year: number = new Date().getFullYear()) {
   return useQuery({
     queryKey: ["openf1", "sessions", year],
     queryFn: () => openf1.getSessions(year),

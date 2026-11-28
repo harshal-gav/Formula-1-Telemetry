@@ -20,10 +20,12 @@ import {
 } from "lucide-react";
 import { QuickAnswer } from "@/components/ui/quick-answer";
 import { ProMarketingCard } from "@/components/pro/pro-marketing-card";
-import { GRAND_PRIX_LIST, GrandPrixCircuit } from "@/lib/grand-prix";
+import { GRAND_PRIX_LIST, GrandPrixCircuit, getGrandPrixStatus } from "@/lib/grand-prix";
 import { PRO_DRIVERS } from "@/lib/drivers";
+import { jolpica } from "@/lib/api/jolpica";
+import { Race } from "@/lib/api/types";
 
-export const revalidate = 3600; // ISR hourly
+export const revalidate = 1800; // ISR every 30 mins
 
 export function generateStaticParams() {
   return GRAND_PRIX_LIST.filter((gp) => gp.round > 0).map((gp) => ({ round: gp.round.toString() }));
@@ -86,7 +88,37 @@ export default async function RaceDetailPage({
     notFound();
   }
 
-  const isCompleted = gp.status === "completed";
+  // Fetch live race results from Jolpica for this round in real-time
+  let liveRace: Race | null = null;
+  try {
+    liveRace = await jolpica.getRaceResults("current", gp.round.toString());
+  } catch {}
+
+  const dynamicStatus = getGrandPrixStatus(gp);
+  const liveResults = liveRace?.Results && liveRace.Results.length > 0 ? liveRace.Results : null;
+  const isCompleted = dynamicStatus === "completed" || !!liveResults || !!gp.result;
+  const isLive = !isCompleted && dynamicStatus === "live";
+
+  const effectiveResult = liveResults
+    ? {
+        winner: `${liveResults[0].Driver.givenName} ${liveResults[0].Driver.familyName}`,
+        team: liveResults[0].Constructor.name,
+        winningTime: liveResults[0].Time?.time || "Finished",
+        p2: liveResults[1]
+          ? `${liveResults[1].Driver.givenName} ${liveResults[1].Driver.familyName} (${liveResults[1].Constructor.name})`
+          : gp.result?.p2 || "Official Classification",
+        p3: liveResults[2]
+          ? `${liveResults[2].Driver.givenName} ${liveResults[2].Driver.familyName} (${liveResults[2].Constructor.name})`
+          : gp.result?.p3 || "Official Classification",
+        fastestLap: (() => {
+          const fl = liveResults.find((r) => r.FastestLap?.rank === "1");
+          return fl
+            ? `${fl.Driver.givenName} ${fl.Driver.familyName} (${fl.FastestLap?.Time?.time || ""})`
+            : gp.result?.fastestLap || "Recorded";
+        })(),
+      }
+    : gp.result;
+
   const canonicalUrl = `${CANONICAL_BASE}/${gp.round}`;
 
   const sportsEventSchema = {
@@ -174,8 +206,11 @@ export default async function RaceDetailPage({
         <header className="p-6 sm:p-8 rounded-2xl bg-carbon-900 border border-zinc-800 shadow-2xl relative overflow-hidden space-y-4">
           <div className="flex flex-wrap items-center gap-2.5">
             <Badge variant="racing" className="text-xs font-mono">ROUND {gp.round} OF 23</Badge>
-            <Badge variant={isCompleted ? "secondary" : "racing"} className="text-xs">
-              {isCompleted ? "OFFICIAL COMPLETED EVENT" : "UPCOMING EVENT"}
+            <Badge
+              variant={isLive ? "racing" : isCompleted ? "secondary" : "outline"}
+              className={`text-xs ${isLive ? "bg-red-600 text-white animate-pulse" : ""}`}
+            >
+              {isLive ? "LIVE EVENT IN PROGRESS" : isCompleted ? "OFFICIAL COMPLETED EVENT" : "UPCOMING EVENT"}
             </Badge>
             <span className="text-xs font-mono text-zinc-400">{gp.country} ({gp.date})</span>
           </div>
@@ -205,8 +240,24 @@ export default async function RaceDetailPage({
           </div>
         </header>
 
+        {/* Live Session Alert Banner */}
+        {isLive && (
+          <section aria-label="Live Session Progress" className="p-6 rounded-2xl bg-carbon-900 border border-red-500/40 shadow-xl space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 text-white font-bold text-base">
+                <span className="w-2.5 h-2.5 rounded-full bg-racing-red animate-ping" />
+                <span>Grand Prix Session Live Now</span>
+              </div>
+              <Badge variant="racing" className="text-[10px] animate-pulse">TRACK GREEN</Badge>
+            </div>
+            <p className="text-xs font-mono text-zinc-300">
+              The {gp.name} is currently live under official FIA timing at {gp.circuitName}. High-frequency telemetry streams are capturing lap times, sector deltas, and speed traps. Final classifications will update once the checkered flag waves.
+            </p>
+          </section>
+        )}
+
         {/* Official Race Result Card if Completed */}
-        {gp.result && (
+        {effectiveResult && (
           <section aria-label="Official Race Classification" className="p-6 rounded-2xl bg-carbon-900 border border-zinc-800 shadow-xl space-y-4">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-white flex items-center gap-2">
@@ -218,20 +269,26 @@ export default async function RaceDetailPage({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="p-4 rounded-xl bg-carbon-950/70 border border-amber-500/30">
                 <span className="text-[10px] font-mono text-amber-400 font-bold block uppercase">P1 Winner</span>
-                <span className="text-base font-bold text-white block">{gp.result.winner}</span>
-                <span className="text-xs text-zinc-400 block">{gp.result.team} • {gp.result.winningTime}</span>
+                <span className="text-base font-bold text-white block">{effectiveResult.winner}</span>
+                <span className="text-xs text-zinc-400 block">{effectiveResult.team} • {effectiveResult.winningTime}</span>
               </div>
               <div className="p-4 rounded-xl bg-carbon-950/70 border border-zinc-700">
                 <span className="text-[10px] font-mono text-zinc-400 font-bold block uppercase">P2 Podium</span>
-                <span className="text-base font-bold text-white block">{gp.result.p2}</span>
+                <span className="text-base font-bold text-white block">{effectiveResult.p2}</span>
                 <span className="text-xs text-zinc-500 block">Official Classification</span>
               </div>
               <div className="p-4 rounded-xl bg-carbon-950/70 border border-amber-700/30">
                 <span className="text-[10px] font-mono text-amber-600 font-bold block uppercase">P3 Podium</span>
-                <span className="text-base font-bold text-white block">{gp.result.p3}</span>
+                <span className="text-base font-bold text-white block">{effectiveResult.p3}</span>
                 <span className="text-xs text-zinc-500 block">Official Classification</span>
               </div>
             </div>
+            {effectiveResult.fastestLap && (
+              <div className="pt-2 border-t border-zinc-800/80 flex items-center justify-between text-xs font-mono text-racing-cyan">
+                <span>Fastest Lap Honor: <strong>{effectiveResult.fastestLap}</strong></span>
+                <span className="text-zinc-500 text-[11px]">+1 Bonus Championship Point</span>
+              </div>
+            )}
           </section>
         )}
 

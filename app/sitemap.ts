@@ -1,5 +1,5 @@
 import { MetadataRoute } from "next";
-import { GRAND_PRIX_LIST } from "@/lib/grand-prix";
+import { getDynamicGrandPrixList } from "@/lib/grand-prix";
 import { PRO_DRIVERS } from "@/lib/drivers";
 
 const CANONICAL_BASE_URL = "https://www.formula1telemetry.com";
@@ -12,7 +12,8 @@ const GUIDES_LIST = [
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const lastSyncDate = new Date("2026-11-10T18:00:00Z");
+  const dynamicGPs = getDynamicGrandPrixList();
+  const lastSyncDate = new Date();
   const policyDate = new Date("2026-11-01T00:00:00Z");
 
   const coreRoutes: MetadataRoute.Sitemap = [
@@ -38,7 +39,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   ];
 
   // 23 Programmatic Grand Prix race pages
-  const raceRoutes: MetadataRoute.Sitemap = GRAND_PRIX_LIST.filter((gp) => gp.round > 0).map((gp) => ({
+  const raceRoutes: MetadataRoute.Sitemap = dynamicGPs.filter((gp) => gp.round > 0).map((gp) => ({
     url: `${CANONICAL_BASE_URL}/races/${gp.round}`,
     lastModified: lastSyncDate,
     changeFrequency: gp.status === "completed" ? "monthly" : "weekly",
@@ -46,7 +47,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   }));
 
   // 24 Programmatic Circuit telemetry pages
-  const circuitRoutes: MetadataRoute.Sitemap = GRAND_PRIX_LIST.map((gp) => ({
+  const circuitRoutes: MetadataRoute.Sitemap = dynamicGPs.map((gp) => ({
     url: `${CANONICAL_BASE_URL}/circuits/${gp.id}`,
     lastModified: lastSyncDate,
     changeFrequency: "monthly",

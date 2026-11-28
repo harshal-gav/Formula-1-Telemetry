@@ -20,10 +20,10 @@ export function GPSelector() {
               ROUND {selectedGP.round} OF {allGPs.length}
             </Badge>
             <Badge
-              variant={selectedGP.status === "completed" ? "secondary" : "racing"}
-              className="text-[10px] font-mono shrink-0 uppercase"
+              variant={selectedGP.status === "live" ? "racing" : selectedGP.status === "completed" ? "secondary" : "outline"}
+              className={`text-[10px] font-mono shrink-0 uppercase ${selectedGP.status === "live" ? "bg-red-600 text-white animate-pulse" : ""}`}
             >
-              {selectedGP.status === "completed" ? "Completed" : "Upcoming Event"}
+              {selectedGP.status === "live" ? "Live Now" : selectedGP.status === "completed" ? "Completed" : "Upcoming Event"}
             </Badge>
           </div>
           <span className="text-base font-extrabold text-white block truncate">
@@ -54,7 +54,7 @@ export function GPSelector() {
           >
             {allGPs.map((gp) => (
               <option key={gp.id} value={gp.id}>
-                R{gp.round}: {gp.name} ({gp.country}) {gp.status === "upcoming" ? "• [Upcoming]" : ""}
+                R{gp.round}: {gp.name} ({gp.country}) {gp.status === "live" ? "• [LIVE NOW]" : gp.status === "upcoming" ? "• [Upcoming]" : "• [Completed]"}
               </option>
             ))}
           </select>

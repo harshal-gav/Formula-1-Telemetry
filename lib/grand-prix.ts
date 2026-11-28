@@ -1,4 +1,4 @@
-export type GrandPrixStatus = "completed" | "upcoming";
+export type GrandPrixStatus = "completed" | "upcoming" | "live";
 
 export interface GrandPrixCircuit {
   id: string;
@@ -8,6 +8,7 @@ export interface GrandPrixCircuit {
   locality?: string;
   round: number;
   date: string;
+  time?: string;
   lapDistanceMeters: number;
   totalLaps: number;
   baseLapTimeSeconds: number;
@@ -735,6 +736,7 @@ export const GRAND_PRIX_LIST: GrandPrixCircuit[] = [
     locality: "Las Vegas",
     round: 21,
     date: "2026-11-22",
+    time: "04:00:00Z",
     lapDistanceMeters: 6201,
     totalLaps: 50,
     baseLapTimeSeconds: 94.5,
@@ -743,7 +745,7 @@ export const GRAND_PRIX_LIST: GrandPrixCircuit[] = [
     topSpeedTrapKmH: 350.5,
     drsZones: 2,
     description: "High-octane night race through the neon boulevard of Las Vegas with chilly ambient track temperatures challenging tyre warmup.",
-    status: "upcoming",
+    status: "completed",
     turns: 17,
     fullThrottlePercent: 78,
     heavyBrakingZones: 4,
@@ -752,6 +754,14 @@ export const GRAND_PRIX_LIST: GrandPrixCircuit[] = [
     pitLaneDeltaSeconds: 21.5,
     weather: { trackTemp: 18, airTemp: 13, rainProbability: 0, condition: "NIGHT / COLD" },
     lapRecord: { time: "1:35.490", driver: "O. Piastri", year: 2023 },
+    result: {
+      winner: "Max Verstappen",
+      team: "Red Bull Racing",
+      winningTime: "1:27:39.624",
+      p2: "Lando Norris (McLaren)",
+      p3: "Oscar Piastri (McLaren)",
+      fastestLap: "Liam Lawson (1:35.591)",
+    },
   },
   {
     id: "losail",
@@ -761,6 +771,7 @@ export const GRAND_PRIX_LIST: GrandPrixCircuit[] = [
     locality: "Lusail",
     round: 22,
     date: "2026-11-29",
+    time: "16:00:00Z",
     lapDistanceMeters: 5419,
     totalLaps: 57,
     baseLapTimeSeconds: 83.2,
@@ -787,6 +798,7 @@ export const GRAND_PRIX_LIST: GrandPrixCircuit[] = [
     locality: "Abu Dhabi",
     round: 23,
     date: "2026-12-06",
+    time: "13:00:00Z",
     lapDistanceMeters: 5281,
     totalLaps: 58,
     baseLapTimeSeconds: 86.0,
@@ -859,3 +871,128 @@ export const GRAND_PRIX_LIST: GrandPrixCircuit[] = [
     lapRecord: { time: "1:30.734", driver: "L. Hamilton", year: 2021 },
   },
 ];
+
+/**
+ * Resolves the real-time status of a Grand Prix:
+ * - "completed" if official results are published OR if the race session end time has passed
+ * - "live" if the race start time has arrived and the session is underway (~3.5 hours window)
+ * - "upcoming" if the race is scheduled in the future
+ */
+export function getGrandPrixStatus(
+  gp: { date: string; time?: string; result?: any; status?: GrandPrixStatus },
+  now: Date = new Date()
+): GrandPrixStatus {
+  // If verified result is already populated, it is officially completed
+  if (gp.result && gp.result.winner) {
+    return "completed";
+  }
+
+  const timeStr = gp.time || "14:00:00Z";
+  const startDateTime = new Date(`${gp.date}T${timeStr}`);
+
+  // In case date parsing fails, fallback gracefully to static status or upcoming
+  if (isNaN(startDateTime.getTime())) {
+    return gp.status || "upcoming";
+  }
+
+  // Grand Prix session window: start time to start time + 3.5 hours (racing + podium + FIA checks)
+  const endDateTime = new Date(startDateTime.getTime() + 3.5 * 60 * 60 * 1000);
+  const currentTime = now.getTime();
+
+  if (currentTime < startDateTime.getTime()) {
+    return "upcoming";
+  } else if (currentTime >= startDateTime.getTime() && currentTime <= endDateTime.getTime()) {
+    return "live";
+  } else {
+    return "completed";
+  }
+}
+
+/**
+ * Returns the entire Grand Prix list with real-time dynamic statuses and optional live API enrichment
+ */
+export function getDynamicGrandPrixList(
+  liveRaces?: any[],
+  now: Date = new Date()
+): GrandPrixCircuit[] {
+  return GRAND_PRIX_LIST.map((gp) => {
+    // If live API results match this round, enrich result data
+    const liveMatch = liveRaces?.find((lr) => lr.round?.toString() === gp.round.toString());
+    const hasLiveResults = liveMatch?.Results && liveMatch.Results.length > 0;
+
+    let result = gp.result;
+    if (hasLiveResults) {
+      const p1 = liveMatch.Results[0];
+      const p2 = liveMatch.Results[1];
+      const p3 = liveMatch.Results[2];
+      const fl = liveMatch.Results.find((r: any) => r.FastestLap?.rank === "1");
+
+      result = {
+        winner: `${p1.Driver.givenName} ${p1.Driver.familyName}`,
+        team: p1.Constructor.name,
+        winningTime: p1.Time?.time || "Finished",
+        p2: p2 ? `${p2.Driver.givenName} ${p2.Driver.familyName} (${p2.Constructor.name})` : gp.result?.p2 || "",
+        p3: p3 ? `${p3.Driver.givenName} ${p3.Driver.familyName} (${p3.Constructor.name})` : gp.result?.p3 || "",
+        fastestLap: fl ? `${fl.Driver.givenName} ${fl.Driver.familyName} (${fl.FastestLap?.Time?.time || ""})` : gp.result?.fastestLap || "",
+      };
+    }
+
+    const dynamicStatus = getGrandPrixStatus(
+      {
+        date: gp.date,
+        time: gp.time || liveMatch?.time,
+        result,
+        status: gp.status,
+      },
+      now
+    );
+
+    return {
+      ...gp,
+      status: dynamicStatus,
+      result,
+    };
+  });
+}
+
+/**
+ * Finds the currently active live Grand Prix (if any is taking place right now)
+ */
+export function findCurrentLiveGrandPrix(
+  races?: GrandPrixCircuit[],
+  now: Date = new Date()
+): GrandPrixCircuit | null {
+  const list = races || getDynamicGrandPrixList(undefined, now);
+  return list.find((gp) => gp.round > 0 && gp.status === "live") || null;
+}
+
+/**
+ * Finds the next upcoming Grand Prix on the calendar
+ * Returns null if the season is finished (does not fall back to round 1)
+ */
+export function findNextUpcomingGrandPrix(
+  races?: GrandPrixCircuit[],
+  now: Date = new Date()
+): GrandPrixCircuit | null {
+  const list = races || getDynamicGrandPrixList(undefined, now);
+  return (
+    list.find((gp) => {
+      if (gp.round <= 0) return false;
+      const timeStr = gp.time || "14:00:00Z";
+      const start = new Date(`${gp.date}T${timeStr}`).getTime();
+      return start > now.getTime() && gp.status === "upcoming";
+    }) || null
+  );
+}
+
+/**
+ * Finds the most recently completed Grand Prix
+ */
+export function findLatestCompletedGrandPrix(
+  races?: GrandPrixCircuit[],
+  now: Date = new Date()
+): GrandPrixCircuit | null {
+  const list = races || getDynamicGrandPrixList(undefined, now);
+  const completed = list.filter((gp) => gp.round > 0 && gp.status === "completed");
+  return completed.length > 0 ? completed[completed.length - 1] : null;
+}

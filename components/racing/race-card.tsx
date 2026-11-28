@@ -6,8 +6,13 @@ import { MapPin, Calendar, ChevronRight, Flag } from "lucide-react";
 import { formatRaceDate } from "@/lib/utils";
 
 export function RaceCard({ race }: { race: Race }) {
-  const raceDate = new Date(`${race.date}T${race.time || "00:00:00Z"}`);
-  const isPast = raceDate < new Date();
+  const startTime = new Date(`${race.date}T${race.time || "14:00:00Z"}`).getTime();
+  const endTime = startTime + 3.5 * 60 * 60 * 1000;
+  const now = Date.now();
+
+  const hasResults = Boolean(race.Results && race.Results.length > 0);
+  const isLive = !hasResults && now >= startTime && now <= endTime;
+  const isPast = hasResults || now > endTime;
 
   return (
     <Link href={`/races/${race.round}`}>
@@ -18,8 +23,11 @@ export function RaceCard({ race }: { race: Race }) {
               <span className="font-mono text-xs font-bold text-zinc-500">
                 ROUND {race.round}
               </span>
-              <Badge variant={isPast ? "secondary" : "racing"} className="text-[10px]">
-                {isPast ? "COMPLETED" : "UPCOMING"}
+              <Badge
+                variant={isLive ? "racing" : isPast ? "secondary" : "outline"}
+                className={`text-[10px] ${isLive ? "bg-red-600 text-white animate-pulse" : ""}`}
+              >
+                {isLive ? "LIVE NOW" : isPast ? "COMPLETED" : "UPCOMING"}
               </Badge>
             </div>
             <ChevronRight className="w-4 h-4 text-zinc-600 group-hover:text-white transition-colors" />

@@ -8,7 +8,11 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ProBadge } from "@/components/layout/pro-badge";
-import { RaceCard } from "@/components/racing/race-card";
+import {
+  findNextUpcomingGrandPrix,
+  findCurrentLiveGrandPrix,
+  findLatestCompletedGrandPrix,
+} from "@/lib/grand-prix";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Calendar,
@@ -32,11 +36,73 @@ export default function DashboardPage() {
   const { data: constructorStandings, isLoading: constrLoading } = useConstructorStandings("current");
   const { data: lastRace, isLoading: lastRaceLoading } = useRaceResults("current", "last");
 
-  // Determine next upcoming race
-  const upcomingRace = races?.find((r) => {
-    const raceDate = new Date(`${r.date}T${r.time || "00:00:00Z"}`);
-    return raceDate >= new Date();
-  }) || races?.[0];
+  // Determine live session, next upcoming race, or season completion
+  const now = new Date();
+
+  // 1. Session currently LIVE
+  const liveRace = races?.find((r) => {
+    const start = new Date(`${r.date}T${r.time || "14:00:00Z"}`).getTime();
+    const end = start + 3.5 * 60 * 60 * 1000;
+    return now.getTime() >= start && now.getTime() <= end;
+  });
+
+  // 2. Next upcoming race (start time in future)
+  const nextRace = races?.find((r) => {
+    const start = new Date(`${r.date}T${r.time || "14:00:00Z"}`).getTime();
+    return start > now.getTime();
+  });
+
+  const fallbackLive = findCurrentLiveGrandPrix(undefined, now);
+  const fallbackUpcoming = findNextUpcomingGrandPrix(undefined, now);
+  const fallbackLast = findLatestCompletedGrandPrix(undefined, now);
+
+  const activeLive = liveRace
+    ? {
+        round: liveRace.round,
+        raceName: liveRace.raceName,
+        circuitName: liveRace.Circuit.circuitName,
+        country: liveRace.Circuit.Location.country,
+        lat: liveRace.Circuit.Location.lat,
+        long: liveRace.Circuit.Location.long,
+        date: liveRace.date,
+        time: liveRace.time || "14:00:00Z",
+      }
+    : fallbackLive
+    ? {
+        round: fallbackLive.round.toString(),
+        raceName: fallbackLive.name,
+        circuitName: fallbackLive.circuitName,
+        country: fallbackLive.country,
+        lat: "25.4900",
+        long: "51.4542",
+        date: fallbackLive.date,
+        time: fallbackLive.time || "14:00:00Z",
+      }
+    : null;
+
+  const activeUpcoming = nextRace
+    ? {
+        round: nextRace.round,
+        raceName: nextRace.raceName,
+        circuitName: nextRace.Circuit.circuitName,
+        country: nextRace.Circuit.Location.country,
+        lat: nextRace.Circuit.Location.lat,
+        long: nextRace.Circuit.Location.long,
+        date: nextRace.date,
+        time: nextRace.time || "14:00:00Z",
+      }
+    : fallbackUpcoming
+    ? {
+        round: fallbackUpcoming.round.toString(),
+        raceName: fallbackUpcoming.name,
+        circuitName: fallbackUpcoming.circuitName,
+        country: fallbackUpcoming.country,
+        lat: "25.4900",
+        long: "51.4542",
+        date: fallbackUpcoming.date,
+        time: fallbackUpcoming.time || "14:00:00Z",
+      }
+    : null;
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
@@ -69,27 +135,28 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Next Grand Prix Card */}
         <div className="lg:col-span-2">
-          {racesLoading ? (
+          {racesLoading && !activeLive && !activeUpcoming ? (
             <Skeleton className="w-full h-64" />
-          ) : upcomingRace ? (
-            <Card className="border-racing-red/40 bg-gradient-to-br from-carbon-900 via-carbon-900 to-carbon-950 shadow-xl relative overflow-hidden h-full flex flex-col justify-between">
-              <div className="absolute top-0 right-0 w-64 h-64 bg-racing-red/10 rounded-full blur-3xl pointer-events-none" />
+          ) : activeLive ? (
+            <Card className="border-red-500/60 bg-gradient-to-br from-carbon-900 via-red-950/20 to-carbon-950 shadow-xl relative overflow-hidden h-full flex flex-col justify-between">
+              <div className="absolute top-0 right-0 w-64 h-64 bg-red-600/15 rounded-full blur-3xl pointer-events-none" />
 
               <CardHeader>
                 <div className="flex items-center justify-between">
-                  <Badge variant="racing" className="text-[10px] font-mono">
-                    NEXT GRAND PRIX • ROUND {upcomingRace.round}
+                  <Badge variant="racing" className="text-[10px] font-mono bg-red-600 text-white animate-pulse">
+                    LIVE GRAND PRIX • ROUND {activeLive.round}
                   </Badge>
-                  <span className="text-xs font-mono text-zinc-400">
-                    {formatRaceDate(upcomingRace.date, upcomingRace.time)}
+                  <span className="text-xs font-mono text-red-400 font-bold flex items-center gap-1.5">
+                    <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" />
+                    SESSION IN PROGRESS
                   </span>
                 </div>
                 <CardTitle className="text-2xl sm:text-3xl font-black text-white mt-2">
-                  {upcomingRace.raceName}
+                  {activeLive.raceName}
                 </CardTitle>
                 <CardDescription className="text-xs text-zinc-300 flex items-center gap-1.5">
                   <MapPin className="w-3.5 h-3.5 text-racing-red" />
-                  {upcomingRace.Circuit.circuitName}, {upcomingRace.Circuit.Location.country}
+                  {activeLive.circuitName}, {activeLive.country}
                 </CardDescription>
               </CardHeader>
 
@@ -98,13 +165,71 @@ export default function DashboardPage() {
                   <div className="p-3 rounded-lg bg-zinc-950/80 border border-zinc-800">
                     <span className="text-zinc-500 block text-[10px] uppercase">Circuit Lat/Long</span>
                     <span className="text-zinc-200 font-bold">
-                      {upcomingRace.Circuit.Location.lat}° / {upcomingRace.Circuit.Location.long}°
+                      {activeLive.lat}° / {activeLive.long}°
                     </span>
                   </div>
                   <div className="p-3 rounded-lg bg-zinc-950/80 border border-zinc-800">
                     <span className="text-zinc-500 block text-[10px] uppercase">Session Start</span>
                     <span className="text-zinc-200 font-bold">
-                      {upcomingRace.time || "14:00:00Z"}
+                      {activeLive.time || "14:00:00Z"}
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-lg bg-zinc-950/80 border border-red-500/30 col-span-2 sm:col-span-1">
+                    <span className="text-zinc-500 block text-[10px] uppercase">Track Status</span>
+                    <span className="text-red-400 font-bold animate-pulse">GREEN / LIVE RACING</span>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 pt-2">
+                  <Link href={`/races/${activeLive.round}`}>
+                    <Button variant="racing" size="sm" className="text-xs gap-1.5">
+                      <span>Live Race Center</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Button>
+                  </Link>
+                  <Link href="/pro/telemetry">
+                    <Button variant="outline" size="sm" className="text-xs gap-1.5 text-racing-cyan border-cyan-500/40">
+                      <Sparkles className="w-3.5 h-3.5" />
+                      Live Car Telemetry
+                    </Button>
+                  </Link>
+                </div>
+              </CardContent>
+            </Card>
+          ) : activeUpcoming ? (
+            <Card className="border-racing-red/40 bg-gradient-to-br from-carbon-900 via-carbon-900 to-carbon-950 shadow-xl relative overflow-hidden h-full flex flex-col justify-between">
+              <div className="absolute top-0 right-0 w-64 h-64 bg-racing-red/10 rounded-full blur-3xl pointer-events-none" />
+
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <Badge variant="racing" className="text-[10px] font-mono">
+                    NEXT GRAND PRIX • ROUND {activeUpcoming.round}
+                  </Badge>
+                  <span className="text-xs font-mono text-zinc-400">
+                    {formatRaceDate(activeUpcoming.date, activeUpcoming.time)}
+                  </span>
+                </div>
+                <CardTitle className="text-2xl sm:text-3xl font-black text-white mt-2">
+                  {activeUpcoming.raceName}
+                </CardTitle>
+                <CardDescription className="text-xs text-zinc-300 flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-racing-red" />
+                  {activeUpcoming.circuitName}, {activeUpcoming.country}
+                </CardDescription>
+              </CardHeader>
+
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs font-mono">
+                  <div className="p-3 rounded-lg bg-zinc-950/80 border border-zinc-800">
+                    <span className="text-zinc-500 block text-[10px] uppercase">Circuit Lat/Long</span>
+                    <span className="text-zinc-200 font-bold">
+                      {activeUpcoming.lat}° / {activeUpcoming.long}°
+                    </span>
+                  </div>
+                  <div className="p-3 rounded-lg bg-zinc-950/80 border border-zinc-800">
+                    <span className="text-zinc-500 block text-[10px] uppercase">Session Start</span>
+                    <span className="text-zinc-200 font-bold">
+                      {activeUpcoming.time || "14:00:00Z"}
                     </span>
                   </div>
                   <div className="p-3 rounded-lg bg-zinc-950/80 border border-zinc-800 col-span-2 sm:col-span-1">
@@ -114,7 +239,7 @@ export default function DashboardPage() {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 pt-2">
-                  <Link href={`/races/${upcomingRace.round}`}>
+                  <Link href={`/races/${activeUpcoming.round}`}>
                     <Button variant="secondary" size="sm" className="text-xs gap-1.5">
                       <span>Race Details & Timetable</span>
                       <ArrowRight className="w-3.5 h-3.5" />
@@ -129,14 +254,57 @@ export default function DashboardPage() {
                 </div>
               </CardContent>
             </Card>
-          ) : null}
+          ) : (
+            <Card className="border-amber-500/40 bg-gradient-to-br from-carbon-900 via-carbon-900 to-carbon-950 shadow-xl relative overflow-hidden h-full flex flex-col justify-between">
+              <div className="absolute top-0 right-0 w-64 h-64 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
+
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <Badge variant="outline" className="text-[10px] font-mono text-amber-400 border-amber-500/40">
+                    2026 WORLD CHAMPIONSHIP
+                  </Badge>
+                  <span className="text-xs font-mono text-emerald-400 font-bold">
+                    SEASON CONCLUDED
+                  </span>
+                </div>
+                <CardTitle className="text-2xl sm:text-3xl font-black text-white mt-2">
+                  Championship Season Complete
+                </CardTitle>
+                <CardDescription className="text-xs text-zinc-300 flex items-center gap-1.5">
+                  <Trophy className="w-3.5 h-3.5 text-amber-400" />
+                  All 23 Grand Prix rounds completed. Telemetry and classifications finalized.
+                </CardDescription>
+              </CardHeader>
+
+              <CardContent className="space-y-4">
+                <div className="p-3 rounded-lg bg-zinc-950/80 border border-zinc-800 text-xs font-mono">
+                  <span className="text-zinc-500 block text-[10px] uppercase">Championship Status</span>
+                  <span className="text-zinc-200">Official FIA Drivers &amp; Constructors titles confirmed.</span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 pt-2">
+                  <Link href="/standings">
+                    <Button variant="secondary" size="sm" className="text-xs gap-1.5">
+                      <span>View Final Standings</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Button>
+                  </Link>
+                  <Link href="/races">
+                    <Button variant="outline" size="sm" className="text-xs gap-1.5">
+                      Explore Season Calendar
+                    </Button>
+                  </Link>
+                </div>
+              </CardContent>
+            </Card>
+          )}
         </div>
 
         {/* Latest Race Podium Finish */}
         <div>
-          {lastRaceLoading ? (
+          {lastRaceLoading && !fallbackLast ? (
             <Skeleton className="w-full h-64" />
-          ) : lastRace && lastRace.Results ? (
+          ) : lastRace && lastRace.Results && lastRace.Results.length > 0 ? (
             <Card className="border-zinc-800 bg-carbon-900/90 shadow-xl h-full flex flex-col justify-between">
               <CardHeader className="pb-3">
                 <div className="flex justify-between items-center">
@@ -186,6 +354,72 @@ export default function DashboardPage() {
                     </div>
                   </div>
                 ))}
+              </CardContent>
+            </Card>
+          ) : fallbackLast && fallbackLast.result ? (
+            <Card className="border-zinc-800 bg-carbon-900/90 shadow-xl h-full flex flex-col justify-between">
+              <CardHeader className="pb-3">
+                <div className="flex justify-between items-center">
+                  <Badge variant="outline" className="text-[10px] font-mono">LATEST RESULT</Badge>
+                  <span className="text-[11px] font-mono text-zinc-500">R{fallbackLast.round}</span>
+                </div>
+                <CardTitle className="text-base font-bold text-white mt-1">
+                  {fallbackLast.name}
+                </CardTitle>
+              </CardHeader>
+
+              <CardContent className="space-y-3">
+                <div className="flex items-center justify-between p-2.5 rounded-lg bg-zinc-950 border border-zinc-800 text-xs font-mono">
+                  <div className="flex items-center gap-2.5">
+                    <span className="w-6 h-6 rounded-full flex items-center justify-center font-bold text-[11px] bg-amber-400 text-black font-extrabold">
+                      P1
+                    </span>
+                    <div>
+                      <span className="font-bold text-white block">
+                        {fallbackLast.result.winner}
+                      </span>
+                      <span className="text-zinc-500 text-[10px]">
+                        {fallbackLast.result.team}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-zinc-200 font-bold block">+25 pts</span>
+                    <span className="text-zinc-500 text-[10px]">{fallbackLast.result.winningTime}</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between p-2.5 rounded-lg bg-zinc-950 border border-zinc-800 text-xs font-mono">
+                  <div className="flex items-center gap-2.5">
+                    <span className="w-6 h-6 rounded-full flex items-center justify-center font-bold text-[11px] bg-zinc-200 text-black">
+                      P2
+                    </span>
+                    <div>
+                      <span className="font-bold text-white block">
+                        {fallbackLast.result.p2}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-zinc-200 font-bold block">+18 pts</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between p-2.5 rounded-lg bg-zinc-950 border border-zinc-800 text-xs font-mono">
+                  <div className="flex items-center gap-2.5">
+                    <span className="w-6 h-6 rounded-full flex items-center justify-center font-bold text-[11px] bg-amber-700 text-white">
+                      P3
+                    </span>
+                    <div>
+                      <span className="font-bold text-white block">
+                        {fallbackLast.result.p3}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <span className="text-zinc-200 font-bold block">+15 pts</span>
+                  </div>
+                </div>
               </CardContent>
             </Card>
           ) : null}

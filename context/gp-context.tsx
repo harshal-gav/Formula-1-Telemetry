@@ -1,7 +1,13 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
-import { GRAND_PRIX_LIST, GrandPrixCircuit } from "@/lib/grand-prix";
+import {
+  GRAND_PRIX_LIST,
+  GrandPrixCircuit,
+  getDynamicGrandPrixList,
+  findNextUpcomingGrandPrix,
+  findLatestCompletedGrandPrix,
+} from "@/lib/grand-prix";
 
 interface GPContextType {
   selectedGP: GrandPrixCircuit;
@@ -9,19 +15,30 @@ interface GPContextType {
   allGPs: GrandPrixCircuit[];
 }
 
+const initialGPs = getDynamicGrandPrixList();
+const defaultInitialGP =
+  findNextUpcomingGrandPrix(initialGPs) ||
+  findLatestCompletedGrandPrix(initialGPs) ||
+  initialGPs[0];
+
 const GPContext = createContext<GPContextType>({
-  selectedGP: GRAND_PRIX_LIST[0],
+  selectedGP: defaultInitialGP,
   setSelectedGPId: () => {},
-  allGPs: GRAND_PRIX_LIST,
+  allGPs: initialGPs,
 });
 
 export function GPProvider({ children }: { children: ReactNode }) {
-  const [selectedGPId, setSelectedGPIdState] = useState<string>("sakhir");
+  const [allGPs, setAllGPs] = useState<GrandPrixCircuit[]>(initialGPs);
+  const [selectedGPId, setSelectedGPIdState] = useState<string>(defaultInitialGP.id);
 
   useEffect(() => {
+    // Re-evaluate dynamic statuses on mount in browser
+    const dynamic = getDynamicGrandPrixList();
+    setAllGPs(dynamic);
+
     if (typeof window !== "undefined") {
       const saved = localStorage.getItem("f1_selected_gp") || localStorage.getItem("apex_selected_gp");
-      if (saved && GRAND_PRIX_LIST.some((gp) => gp.id === saved)) {
+      if (saved && dynamic.some((gp) => gp.id === saved)) {
         setSelectedGPIdState(saved);
       }
     }
@@ -34,14 +51,14 @@ export function GPProvider({ children }: { children: ReactNode }) {
     }
   };
 
-  const selectedGP = GRAND_PRIX_LIST.find((gp) => gp.id === selectedGPId) || GRAND_PRIX_LIST[0];
+  const selectedGP = allGPs.find((gp) => gp.id === selectedGPId) || allGPs[0];
 
   return (
     <GPContext.Provider
       value={{
         selectedGP,
         setSelectedGPId,
-        allGPs: GRAND_PRIX_LIST,
+        allGPs,
       }}
     >
       {children}

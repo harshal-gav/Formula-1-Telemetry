@@ -8,8 +8,10 @@ import { FAQAccordion } from "@/components/ui/faq-accordion";
 import { ProMarketingCard } from "@/components/pro/pro-marketing-card";
 import { PRO_DRIVERS } from "@/lib/drivers";
 import { getTeamColor } from "@/lib/utils";
+import { jolpica } from "@/lib/api/jolpica";
+import { DriverStanding, ConstructorStanding } from "@/lib/api/types";
 
-export const revalidate = 3600; // ISR hourly
+export const revalidate = 1800; // ISR every 30 minutes
 
 const CANONICAL_URL = "https://www.formula1telemetry.com/standings";
 
@@ -30,15 +32,15 @@ export const metadata: Metadata = {
 };
 
 const CONSTRUCTORS_LIST = [
-  { position: "1", id: "mercedes", name: "Mercedes", points: "652", wins: "12", color: "#27F4D2" },
-  { position: "2", id: "ferrari", name: "Ferrari", points: "510", wins: "2", color: "#E80020" },
-  { position: "3", id: "red_bull", name: "Red Bull Racing", points: "415", wins: "3", color: "#3671C6" },
-  { position: "4", id: "mclaren", name: "McLaren", points: "398", wins: "3", color: "#FF8000" },
+  { position: "1", id: "mercedes", name: "Mercedes", points: "666", wins: "12", color: "#27F4D2" },
+  { position: "2", id: "ferrari", name: "Ferrari", points: "517", wins: "2", color: "#E80020" },
+  { position: "3", id: "red_bull", name: "Red Bull Racing", points: "440", wins: "4", color: "#3671C6" },
+  { position: "4", id: "mclaren", name: "McLaren", points: "431", wins: "3", color: "#FF8000" },
   { position: "5", id: "rb", name: "RB F1 Team", points: "114", wins: "0", color: "#6692FF" },
-  { position: "6", id: "alpine", name: "Alpine", points: "69", wins: "0", color: "#FF87BC" },
+  { position: "6", id: "alpine", name: "Alpine", points: "87", wins: "0", color: "#FF87BC" },
   { position: "7", id: "haas", name: "Haas F1 Team", points: "31", wins: "0", color: "#B6BABD" },
   { position: "8", id: "audi", name: "Audi", points: "28", wins: "0", color: "#E21B23" },
-  { position: "9", id: "williams", name: "Williams", points: "12", wins: "0", color: "#64C4FF" },
+  { position: "9", id: "williams", name: "Williams", points: "16", wins: "0", color: "#64C4FF" },
   { position: "10", id: "aston_martin", name: "Aston Martin", points: "7", wins: "0", color: "#229971" },
   { position: "11", id: "cadillac", name: "Cadillac F1 Team", points: "0", wins: "0", color: "#D4AF37" },
 ];
@@ -47,7 +49,7 @@ const STANDINGS_FAQS = [
   {
     question: "Who leads the 2026 Formula 1 World Championship?",
     answer:
-      "Andrea Kimi Antonelli leads the Drivers' Championship with 390 points and 9 victories driving for Mercedes, followed by Red Bull Racing's Max Verstappen (279 points) and Mercedes' George Russell (262 points).",
+      "Andrea Kimi Antonelli leads the Drivers' Championship with 402 points and 9 victories driving for Mercedes, followed by Red Bull Racing's Max Verstappen (304 points) and Ferrari's Lewis Hamilton (267 points).",
   },
   {
     question: "How are points awarded in Formula 1?",
@@ -57,7 +59,7 @@ const STANDINGS_FAQS = [
   {
     question: "Which team leads the 2026 Constructors' Championship?",
     answer:
-      "Mercedes holds P1 in the World Constructors' Championship with 652 points and 12 victories, followed by Scuderia Ferrari (510 points) and Red Bull Racing (415 points).",
+      "Mercedes holds P1 in the World Constructors' Championship with 666 points and 12 victories, followed by Scuderia Ferrari (517 points) and Red Bull Racing (440 points).",
   },
   {
     question: "How often is this standings table updated?",
@@ -66,9 +68,49 @@ const STANDINGS_FAQS = [
   },
 ];
 
-export default function StandingsPage() {
-  const drivers = PRO_DRIVERS;
-  const lastUpdated = "2026-11-10T18:00:00Z";
+export default async function StandingsPage() {
+  let liveDrivers: DriverStanding[] = [];
+  let liveConstructors: ConstructorStanding[] = [];
+  try {
+    const [dRes, cRes] = await Promise.all([
+      jolpica.getDriverStandings("current"),
+      jolpica.getConstructorStandings("current"),
+    ]);
+    liveDrivers = dRes;
+    liveConstructors = cRes;
+  } catch (err) {
+    console.warn("Jolpica standings fetch fallback to local dataset:", err);
+  }
+
+  const driversList =
+    liveDrivers.length > 0
+      ? liveDrivers.map((d) => ({
+          id: d.Driver.driverId,
+          championshipRank: parseInt(d.position, 10),
+          name: `${d.Driver.givenName} ${d.Driver.familyName}`,
+          number: parseInt(d.Driver.permanentNumber || "0", 10),
+          constructorId: d.Constructors[0]?.constructorId || "",
+          constructorName: d.Constructors[0]?.name || "",
+          teamColor: getTeamColor(d.Constructors[0]?.constructorId || ""),
+          country: d.Driver.nationality,
+          seasonPoints: parseFloat(d.points),
+          wins: parseInt(d.wins, 10),
+        }))
+      : PRO_DRIVERS;
+
+  const constructorsList =
+    liveConstructors.length > 0
+      ? liveConstructors.map((c) => ({
+          position: c.position,
+          id: c.Constructor.constructorId,
+          name: c.Constructor.name,
+          points: c.points,
+          wins: c.wins,
+          color: getTeamColor(c.Constructor.constructorId),
+        }))
+      : CONSTRUCTORS_LIST;
+
+  const lastUpdated = new Date().toISOString();
 
   const datasetSchema = {
     "@context": "https://schema.org",
@@ -197,7 +239,7 @@ export default function StandingsPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-zinc-800/60 text-zinc-300">
-                    {drivers.map((driver) => {
+                    {driversList.map((driver) => {
                       const teamColor = driver.teamColor || getTeamColor(driver.constructorId);
                       const isPodium = driver.championshipRank <= 3;
 
@@ -280,7 +322,7 @@ export default function StandingsPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-zinc-800/60 text-zinc-300">
-                    {CONSTRUCTORS_LIST.map((team) => (
+                    {constructorsList.map((team) => (
                       <tr key={team.id} className="hover:bg-zinc-800/30 transition-colors">
                         <td className="py-2.5 px-3 sm:px-4 text-center font-bold text-white">
                           <span

@@ -12,39 +12,53 @@ import {
 
 const JOLPICA_BASE_URL = "https://api.jolpi.ca/ergast/f1";
 
-// Cache helper using localStorage with TTL
-function getLocalStorageCache<T>(key: string): T | null {
-  if (typeof window === "undefined") return null;
-  try {
-    const item = localStorage.getItem(`jolpica_cache_${key}`);
-    if (!item) return null;
-    const parsed = JSON.parse(item);
-    if (Date.now() > parsed.expiry) {
-      localStorage.removeItem(`jolpica_cache_${key}`);
+// In-memory cache for both server-side SSR/SSG and client-side runs
+const memoryCache = new Map<string, { data: any; expiry: number }>();
+
+function getCache<T>(key: string): T | null {
+  const mem = memoryCache.get(key);
+  if (mem) {
+    if (Date.now() <= mem.expiry) {
+      return mem.data as T;
+    }
+    memoryCache.delete(key);
+  }
+
+  if (typeof window !== "undefined") {
+    try {
+      const item = localStorage.getItem(`jolpica_cache_${key}`);
+      if (!item) return null;
+      const parsed = JSON.parse(item);
+      if (Date.now() > parsed.expiry) {
+        localStorage.removeItem(`jolpica_cache_${key}`);
+        return null;
+      }
+      return parsed.data as T;
+    } catch {
       return null;
     }
-    return parsed.data as T;
-  } catch {
-    return null;
   }
+
+  return null;
 }
 
-function setLocalStorageCache<T>(key: string, data: T, ttlMinutes = 30) {
-  if (typeof window === "undefined") return;
-  try {
-    const payload = {
-      data,
-      expiry: Date.now() + ttlMinutes * 60 * 1000,
-    };
-    localStorage.setItem(`jolpica_cache_${key}`, JSON.stringify(payload));
-  } catch (err) {
-    console.warn("Local storage cache write failed:", err);
+function setCache<T>(key: string, data: T, ttlMinutes = 30) {
+  const expiry = Date.now() + ttlMinutes * 60 * 1000;
+  memoryCache.set(key, { data, expiry });
+
+  if (typeof window !== "undefined") {
+    try {
+      const payload = { data, expiry };
+      localStorage.setItem(`jolpica_cache_${key}`, JSON.stringify(payload));
+    } catch (err) {
+      console.warn("Local storage cache write failed:", err);
+    }
   }
 }
 
 async function fetchJolpica<T>(endpoint: string, ttlMinutes = 30): Promise<T> {
   const cacheKey = endpoint.replace(/[^a-zA-Z0-9]/g, "_");
-  const cached = getLocalStorageCache<T>(cacheKey);
+  const cached = getCache<T>(cacheKey);
   if (cached) return cached;
 
   const url = `${JOLPICA_BASE_URL}${endpoint}`;
@@ -52,17 +66,28 @@ async function fetchJolpica<T>(endpoint: string, ttlMinutes = 30): Promise<T> {
     const res = await fetch(url, {
       headers: {
         Accept: "application/json",
+        "User-Agent": "Formula1Telemetry/1.0 (Next.js Application; +https://www.formula1telemetry.com)",
       },
+      next: { revalidate: ttlMinutes * 60 },
     });
+
+    if (res.status === 429) {
+      console.warn("Jolpica rate limit reached (429). Checking cache fallback.");
+      const fallback = memoryCache.get(cacheKey);
+      if (fallback) return fallback.data as T;
+    }
 
     if (!res.ok) {
       throw new Error(`Timing feed error: ${res.status} ${res.statusText}`);
     }
 
     const data = (await res.json()) as T;
-    setLocalStorageCache(cacheKey, data, ttlMinutes);
+    setCache(cacheKey, data, ttlMinutes);
     return data;
   } catch (err) {
+    const memFallback = memoryCache.get(cacheKey);
+    if (memFallback) return memFallback.data as T;
+
     // If request fails, return cached even if expired as fallback
     if (typeof window !== "undefined") {
       try {

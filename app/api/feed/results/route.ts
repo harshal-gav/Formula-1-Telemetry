@@ -1,15 +1,23 @@
 import { NextResponse } from "next/server";
-import { GRAND_PRIX_LIST } from "@/lib/grand-prix";
+import { getDynamicGrandPrixList } from "@/lib/grand-prix";
 import { PRO_DRIVERS } from "@/lib/drivers";
+import { jolpica } from "@/lib/api/jolpica";
 
-export const revalidate = 3600; // Cache for 1 hour
+export const revalidate = 1800; // Cache for 30 minutes
 
 export async function GET() {
+  let liveRaces: any[] = [];
+  try {
+    liveRaces = await jolpica.getRaces("current");
+  } catch {}
+
+  const dynamicRaces = getDynamicGrandPrixList(liveRaces);
+
   const payload = {
     title: "Formula 1 Telemetry Public Results & Standings Feed",
     description: "Official 2026 World Championship race results, circuit telemetry benchmarks, and standings.",
     link: "https://www.formula1telemetry.com",
-    lastUpdated: "2026-11-10T18:00:00Z",
+    lastUpdated: new Date().toISOString(),
     season: 2026,
     standings: {
       drivers: PRO_DRIVERS.map((d) => ({
@@ -23,12 +31,13 @@ export async function GET() {
         profileUrl: `https://www.formula1telemetry.com/drivers/${d.id}`,
       })),
     },
-    races: GRAND_PRIX_LIST.filter((gp) => gp.round > 0).map((gp) => ({
+    races: dynamicRaces.filter((gp) => gp.round > 0).map((gp) => ({
       round: gp.round,
       name: gp.name,
       circuit: gp.circuitName,
       country: gp.country,
       date: gp.date,
+      time: gp.time || "14:00:00Z",
       status: gp.status,
       winner: gp.result?.winner || null,
       winningTeam: gp.result?.team || null,

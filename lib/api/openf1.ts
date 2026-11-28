@@ -22,7 +22,12 @@ async function throttledFetch(url: string): Promise<Response> {
     await new Promise((r) => setTimeout(r, delay));
   }
   lastRequestTimestamp = Date.now();
-  return fetch(url);
+  return fetch(url, {
+    headers: {
+      Accept: "application/json",
+      "User-Agent": "Formula1Telemetry/1.0 (Next.js Application; +https://www.formula1telemetry.com)",
+    },
+  });
 }
 
 function getCache<T>(key: string): T | null {
@@ -86,7 +91,7 @@ export const openf1 = {
   /**
    * Get sessions by year (and optionally meeting or type)
    */
-  async getSessions(year: number = 2024): Promise<OpenF1Session[]> {
+  async getSessions(year: number = new Date().getFullYear()): Promise<OpenF1Session[]> {
     return fetchOpenF1<OpenF1Session[]>(`/sessions?year=${year}`, 30);
   },
 
@@ -94,8 +99,13 @@ export const openf1 = {
    * Get latest session
    */
   async getLatestSession(): Promise<OpenF1Session | null> {
-    const sessions = await fetchOpenF1<OpenF1Session[]>(`/sessions?session_name=Race&year=2024`, 30);
-    return sessions.length > 0 ? sessions[sessions.length - 1] : null;
+    const currentYear = new Date().getFullYear();
+    try {
+      const sessions = await fetchOpenF1<OpenF1Session[]>(`/sessions?session_name=Race&year=${currentYear}`, 30);
+      if (sessions && sessions.length > 0) return sessions[sessions.length - 1];
+    } catch {}
+    const fallbackSessions = await fetchOpenF1<OpenF1Session[]>(`/sessions?session_name=Race&year=2024`, 30);
+    return fallbackSessions.length > 0 ? fallbackSessions[fallbackSessions.length - 1] : null;
   },
 
   /**

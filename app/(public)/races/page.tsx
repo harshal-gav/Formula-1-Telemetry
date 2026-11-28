@@ -6,9 +6,14 @@ import { Calendar, MapPin, ChevronRight, Flag, Activity, Gauge } from "lucide-re
 import { QuickAnswer } from "@/components/ui/quick-answer";
 import { FAQAccordion } from "@/components/ui/faq-accordion";
 import { ProMarketingCard } from "@/components/pro/pro-marketing-card";
-import { GRAND_PRIX_LIST } from "@/lib/grand-prix";
+import {
+  GRAND_PRIX_LIST,
+  getDynamicGrandPrixList,
+} from "@/lib/grand-prix";
+import { jolpica } from "@/lib/api/jolpica";
+import { Race } from "@/lib/api/types";
 
-export const revalidate = 3600; // ISR hourly
+export const revalidate = 1800; // ISR every 30 mins
 
 const CANONICAL_URL = "https://www.formula1telemetry.com/races";
 
@@ -51,8 +56,15 @@ const RACES_FAQS = [
   },
 ];
 
-export default function RacesPage() {
-  const races = GRAND_PRIX_LIST;
+export default async function RacesPage() {
+  let liveRaces: Race[] = [];
+  try {
+    liveRaces = await jolpica.getRaces("current");
+  } catch (err) {
+    console.warn("Jolpica live races fetch fallback to local dynamic dataset:", err);
+  }
+
+  const races = getDynamicGrandPrixList(liveRaces);
 
   const breadcrumbsSchema = {
     "@context": "https://schema.org",
@@ -129,6 +141,7 @@ export default function RacesPage() {
         {/* Grid of 23 Races (Server-rendered HTML for search bots) */}
         <section aria-label="Grand Prix Rounds" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {races.filter((r) => r.round > 0).map((race) => {
+            const isLive = race.status === "live";
             const isCompleted = race.status === "completed";
 
             return (
@@ -141,8 +154,11 @@ export default function RacesPage() {
                           <span className="font-mono text-xs font-bold text-zinc-500">
                             ROUND {race.round}
                           </span>
-                          <Badge variant={isCompleted ? "secondary" : "racing"} className="text-[10px]">
-                            {isCompleted ? "COMPLETED" : "UPCOMING"}
+                          <Badge
+                            variant={isLive ? "racing" : isCompleted ? "secondary" : "outline"}
+                            className={`text-[10px] ${isLive ? "bg-red-600 text-white animate-pulse" : ""}`}
+                          >
+                            {isLive ? "LIVE NOW" : isCompleted ? "COMPLETED" : "UPCOMING"}
                           </Badge>
                         </div>
                         <ChevronRight className="w-4 h-4 text-zinc-600 group-hover:text-white transition-colors" />
@@ -158,10 +174,20 @@ export default function RacesPage() {
                           <span>•</span>
                           <span>{race.country}</span>
                         </div>
-                        {race.result && (
+                        {race.result ? (
                           <div className="mt-2 text-xs font-mono text-amber-400 font-semibold flex items-center gap-1">
                             <Flag className="w-3 h-3 text-racing-red" />
                             <span>Winner: {race.result.winner}</span>
+                          </div>
+                        ) : isLive ? (
+                          <div className="mt-2 text-xs font-mono text-red-400 font-semibold flex items-center gap-1 animate-pulse">
+                            <span className="w-2 h-2 rounded-full bg-racing-red" />
+                            <span>Session in Progress</span>
+                          </div>
+                        ) : (
+                          <div className="mt-2 text-xs font-mono text-zinc-500 flex items-center gap-1">
+                            <Calendar className="w-3 h-3 text-zinc-600" />
+                            <span>Race Date: {race.date}</span>
                           </div>
                         )}
                       </div>
