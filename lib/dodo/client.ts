@@ -1,7 +1,9 @@
 /**
  * Dodo Payments Client Utilities (Browser-Side)
- * Handles Streamlined Hosted Checkout redirection and Customer Portal URL generation
+ * Handles Streamlined Hosted Checkout redirection, Subscription Sync, and Customer Portal URL generation
  */
+
+import { auth } from "@/lib/firebase/client";
 
 const DODO_ENV = process.env.NEXT_PUBLIC_DODO_ENV || "live";
 const DODO_PRODUCT_ID = process.env.NEXT_PUBLIC_DODO_PRODUCT_ID || "pdt_0Nrc4RnF3tw1VPyaV9mdL";
@@ -56,15 +58,23 @@ export const dodo = {
   },
 
   /**
-   * Creates an optimized server-side Checkout Session via /api/dodo/checkout.
+   * Creates an authenticated server-side Checkout Session via /api/dodo/checkout.
    * Strips out name, email, phone number, and billing address fields so the user
    * can directly enter their card or Apple Pay/Google Pay and pay instantly.
    */
   async createCheckoutSession(options: CreateCheckoutUrlOptions): Promise<string> {
     try {
+      const idToken = await auth.currentUser?.getIdToken();
+      if (!idToken) {
+        throw new Error("User must be authenticated to start checkout");
+      }
+
       const res = await fetch("/api/dodo/checkout", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`,
+        },
         body: JSON.stringify({
           uid: options.uid,
           email: options.email,
@@ -94,6 +104,30 @@ export const dodo = {
     if (typeof window === "undefined") return;
     const checkoutUrl = await this.createCheckoutSession(options);
     window.location.href = checkoutUrl;
+  },
+
+  /**
+   * Verifies and syncs an active Dodo subscription for the signed-in user.
+   * Acts as a post-checkout safety net if a webhook is delayed.
+   */
+  async syncSubscription(): Promise<{ synced: boolean; isPro?: boolean }> {
+    const idToken = await auth.currentUser?.getIdToken();
+    if (!idToken) {
+      return { synced: false };
+    }
+
+    const res = await fetch("/api/dodo/sync", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${idToken}`,
+      },
+    });
+
+    if (!res.ok) {
+      return { synced: false };
+    }
+
+    return res.json();
   },
 
   /**

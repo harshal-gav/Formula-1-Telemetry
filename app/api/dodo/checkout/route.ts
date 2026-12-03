@@ -1,11 +1,35 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getAdminAuth } from "@/lib/firebase/admin";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(req: NextRequest) {
   try {
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader?.startsWith("Bearer ")) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const token = authHeader.split("Bearer ")[1];
+    const decodedToken = await getAdminAuth().verifyIdToken(token);
+
     const body = await req.json().catch(() => ({}));
-    const { uid, email, name, returnUrl, productId } = body;
+    const { returnUrl, productId } = body;
+
+    const uid = decodedToken.uid;
+    const customerEmail = decodedToken.email || body.email || "";
+    if (!customerEmail) {
+      return NextResponse.json(
+        { error: "Authenticated account must have an email address" },
+        { status: 400 }
+      );
+    }
+
+    const rawName = decodedToken.name || body.name || "";
+    const customerName =
+      rawName && rawName.trim().length > 0
+        ? rawName.trim()
+        : customerEmail.split("@")[0] || "Formula 1 Pro Member";
 
     const apiKey = process.env.DODO_PAYMENTS_API_KEY;
     const env = process.env.NEXT_PUBLIC_DODO_ENV || "live";
@@ -22,14 +46,9 @@ export async function POST(req: NextRequest) {
 
     const host = req.headers.get("host") || "www.formula1telemetry.com";
     const protocol = host.includes("localhost") ? "http" : "https";
-    const defaultReturn = `${protocol}://${host}/account?payment=success`;
+    const baseUrl = `${protocol}://${host}`;
+    const defaultReturn = `${baseUrl}/account?payment=success`;
     const finalReturnUrl = returnUrl || defaultReturn;
-
-    const customerEmail = email || "subscriber@formula1telemetry.com";
-    const customerName =
-      name && name.trim().length > 0
-        ? name.trim()
-        : customerEmail.split("@")[0] || "Formula 1 Pro Member";
 
     // Fallback static URL with minimal address query parameters
     const staticBase = isLive
@@ -40,8 +59,8 @@ export async function POST(req: NextRequest) {
       email: customerEmail,
       fullName: customerName,
       minimalAddress: "true",
-      metadata_uid: uid || "",
-      metadata_userId: uid || "",
+      metadata_uid: uid,
+      metadata_userId: uid,
       metadata_email: customerEmail,
       redirect_url: finalReturnUrl,
     });
@@ -55,8 +74,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Call Dodo Payments Checkout Sessions API
-    // Configured to strip out name, email, phone number, and billing address fields so user can pay directly!
+    // Call Dodo Payments Checkout Sessions API with verified user identity
     const sessionPayload = {
       product_cart: [{ product_id: targetProductId, quantity: 1 }],
       return_url: finalReturnUrl,
@@ -74,13 +92,15 @@ export async function POST(req: NextRequest) {
       minimal_address: true,
       feature_flags: {
         single_page: true,
+        allow_customer_editing_name: false,
+        allow_customer_editing_email: false,
         allow_phone_number_collection: false,
         allow_discount_code: false,
         allow_tax_id: false,
       },
       metadata: {
-        uid: uid || "",
-        userId: uid || "",
+        uid,
+        userId: uid,
         email: customerEmail,
       },
     };

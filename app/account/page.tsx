@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useSubscription } from "@/hooks/use-subscription";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
@@ -25,6 +25,32 @@ export default function AccountPage() {
   const { user, loading: authLoading, logout } = useAuth();
   const { subscription, isPro, loading: subLoading } = useSubscription();
   const [isUpgrading, setIsUpgrading] = useState(false);
+  const [isSyncingPayment, setIsSyncingPayment] = useState(false);
+
+  useEffect(() => {
+    if (authLoading || subLoading || !user || isPro) return;
+    if (typeof window === "undefined") return;
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("payment") !== "success") return;
+
+    let cancelled = false;
+    setIsSyncingPayment(true);
+    dodo
+      .syncSubscription()
+      .catch((err) => {
+        console.warn("Post-checkout subscription sync error:", err);
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setIsSyncingPayment(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [authLoading, subLoading, user, isPro]);
 
   if (authLoading || subLoading) {
     return (
@@ -207,10 +233,10 @@ export default function AccountPage() {
                   variant="racing"
                   className="w-full sm:w-auto text-xs font-bold gap-1.5"
                 >
-                  {isUpgrading ? (
+                  {isUpgrading || isSyncingPayment ? (
                     <>
                       <Loader2 className="w-3.5 h-3.5 animate-spin text-white" />
-                      <span>Opening Direct Payment...</span>
+                      <span>{isSyncingPayment ? "Verifying Payment..." : "Opening Direct Payment..."}</span>
                     </>
                   ) : (
                     <>

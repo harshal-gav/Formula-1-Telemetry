@@ -1,11 +1,13 @@
 import { initializeApp, getApps, cert, App } from "firebase-admin/app";
+import { getAuth, Auth } from "firebase-admin/auth";
 import { getFirestore, Firestore } from "firebase-admin/firestore";
 
 let adminApp: App | undefined;
 let adminDb: Firestore | undefined;
+let adminAuth: Auth | undefined;
 
-export function getAdminDb(): Firestore {
-  if (adminDb) return adminDb;
+function getAdminApp(): App {
+  if (adminApp) return adminApp;
 
   if (!getApps().length) {
     const projectId = process.env.FIREBASE_ADMIN_PROJECT_ID;
@@ -40,7 +42,18 @@ export function getAdminDb(): Firestore {
     adminApp = getApps()[0];
   }
 
-  adminDb = getFirestore(adminApp);
+  return adminApp;
+}
+
+export function getAdminDb(): Firestore {
+  if (adminDb) return adminDb;
+  adminDb = getFirestore(getAdminApp());
   return adminDb;
+}
+
+export function getAdminAuth(): Auth {
+  if (adminAuth) return adminAuth;
+  adminAuth = getAuth(getAdminApp());
+  return adminAuth;
 }
 
