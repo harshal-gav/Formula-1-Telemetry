@@ -57,7 +57,14 @@ export default function PrivacyPage() {
         <section className="space-y-3">
           <h2 className="text-lg font-bold text-white">5. Your Rights & Data Deletion</h2>
           <p>
-            You have the right to request access to your personal information or request the complete deletion of your account and associated profile data at any time through your account settings.
+            You have the right to request access to your personal information or request the complete deletion of your account and associated profile data at any time through your account settings or by contacting{" "}
+            <a
+              href="mailto:formula1telemetry@gmail.com"
+              className="text-white hover:text-racing-red underline font-mono"
+            >
+              formula1telemetry@gmail.com
+            </a>
+            .
           </p>
         </section>
       </div>

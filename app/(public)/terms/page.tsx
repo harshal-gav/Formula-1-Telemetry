@@ -70,6 +70,20 @@ export default function TermsPage() {
             In no event shall Formula 1 Telemetry or its operators be liable for any direct, indirect, incidental, or consequential damages resulting from the use or inability to use the Service or reliance on any telemetry calculations or outcome predictions.
           </p>
         </section>
+
+        <section className="space-y-3">
+          <h2 className="text-lg font-bold text-white">7. Support &amp; Contact</h2>
+          <p>
+            For questions regarding these Terms of Service, subscriptions, or technical support, please contact{" "}
+            <a
+              href="mailto:formula1telemetry@gmail.com"
+              className="text-white hover:text-racing-red underline font-mono"
+            >
+              formula1telemetry@gmail.com
+            </a>
+            .
+          </p>
+        </section>
       </div>
     </div>
   );

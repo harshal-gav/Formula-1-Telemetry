@@ -133,9 +133,16 @@ export default function RefundPage() {
         </section>
 
         <section className="space-y-3">
-          <h2 className="text-lg font-bold text-white">Billing Disputes</h2>
+          <h2 className="text-lg font-bold text-white">Billing Disputes &amp; Support</h2>
           <p className="text-xs text-zinc-400">
-            If you experience an unexpected billing discrepancy or multiple charges, you can review your complete transaction history and invoices directly through the self-service subscription portal above.
+            If you experience an unexpected billing discrepancy, duplicate charge, or need assistance with a refund or subscription issue, you can review your invoices through the self-service portal above or email our support team directly at{" "}
+            <a
+              href="mailto:formula1telemetry@gmail.com"
+              className="text-white hover:text-racing-red underline font-mono"
+            >
+              formula1telemetry@gmail.com
+            </a>
+            .
           </p>
         </section>
 

@@ -281,6 +281,18 @@ export default function PricingPage() {
           </Card>
         </div>
 
+        {/* Support Notice */}
+        <p className="text-center text-xs text-zinc-400 font-mono">
+          For any billing or payment support queries, contact{" "}
+          <a
+            href="mailto:formula1telemetry@gmail.com"
+            className="text-white hover:text-racing-red underline transition-colors"
+          >
+            formula1telemetry@gmail.com
+          </a>
+          .
+        </p>
+
         {/* Compact, Crawlable FAQ Accordion */}
         <FAQAccordion
           items={PRICING_FAQS}

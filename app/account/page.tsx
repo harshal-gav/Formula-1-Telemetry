@@ -253,6 +253,17 @@ export default function AccountPage() {
           </CardFooter>
         </Card>
       </div>
+
+      <p className="text-center text-xs font-mono text-zinc-500">
+        Need help with your account, billing, or Pro access? Email{" "}
+        <a
+          href="mailto:formula1telemetry@gmail.com"
+          className="text-zinc-300 hover:text-white underline"
+        >
+          formula1telemetry@gmail.com
+        </a>
+        .
+      </p>
     </div>
   );
 }

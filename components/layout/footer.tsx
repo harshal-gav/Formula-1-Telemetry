@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Activity, ShieldCheck, Database, Zap, BookOpen, MapPin, Info, FileText } from "lucide-react";
+import { Activity, ShieldCheck, Database, Zap, BookOpen, MapPin, Info, FileText, Mail } from "lucide-react";
 
 export function Footer() {
   return (
@@ -26,6 +26,15 @@ export function Footer() {
               <ShieldCheck className="w-3.5 h-3.5 text-zinc-400" />
               256-Bit SSL Encrypted
             </span>
+          </div>
+          <div className="text-xs text-zinc-400">
+            <a
+              href="mailto:formula1telemetry@gmail.com"
+              className="inline-flex items-center gap-1.5 hover:text-white transition-colors"
+            >
+              <Mail className="w-3.5 h-3.5 text-racing-red" />
+              <span>formula1telemetry@gmail.com</span>
+            </a>
           </div>
         </div>
 

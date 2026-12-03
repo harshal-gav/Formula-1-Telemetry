@@ -84,6 +84,7 @@ export default function RootLayout({
     name: "Formula 1 Telemetry",
     url: CANONICAL_URL,
     logo: `${CANONICAL_URL}/icon.svg`,
+    email: "formula1telemetry@gmail.com",
     description:
       "Independent Formula 1 telemetry analytics platform delivering high-frequency speed traces, tyre degradation curves, and race strategy replays.",
     sameAs: [

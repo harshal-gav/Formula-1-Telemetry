@@ -184,6 +184,15 @@ export default function AboutPage() {
           <p className="leading-relaxed">
             Formula 1 Telemetry is an independent technical analytics platform and is not associated in any way with Formula 1, the Formula One group of companies, the Fédération Internationale de l&apos;Automobile (FIA), or Formula One Licensing B.V. F1, FORMULA ONE, and GRAND PRIX are trademarks of Formula One Licensing B.V. All statistics and telemetry traces are produced for educational, commentary, and statistical purposes under fair use doctrine.
           </p>
+          <p className="leading-relaxed pt-1">
+            Support &amp; inquiries:{" "}
+            <a
+              href="mailto:formula1telemetry@gmail.com"
+              className="text-white hover:text-racing-red underline font-mono"
+            >
+              formula1telemetry@gmail.com
+            </a>
+          </p>
         </section>
       </div>
     </>
