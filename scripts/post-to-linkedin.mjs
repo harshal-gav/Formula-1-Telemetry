@@ -127,6 +127,16 @@ const CREATIVE_THEMES = [
     angle:
       "Explore 2026 chassis specs, 50/50 hybrid electrical MGU-K active aerodynamics, championship standings, and 10,000-run Monte Carlo race win probabilities.",
   },
+  {
+    name: "60fps Live Circuit GPS Map & Session Replay Tower",
+    ctaLabel: "Follow every 2026 Grand Prix live at the top of:",
+    ctaUrl: `${SITE_URL}/pro/live-timing`,
+    hookExamples: [
+      "Watch all 22 F1 cars glide smoothly at 60fps around every circuit corner alongside live SSE mini-sectors and Race Control on Formula1Telemetry.com! 🏎️💨🗺️",
+    ],
+    angle:
+      "Track live car positions along authentic GPS circuit layouts, inspect pit window deltas, replay any lap at up to 4x speed, and stream driver team radio clips.",
+  },
 ];
 
 async function fetchLiveF1Context() {
@@ -308,7 +318,7 @@ async function generatePost(f1Context) {
   const idx =
     FORCED_THEME_INDEX !== null && Number.isFinite(FORCED_THEME_INDEX)
       ? Math.abs(FORCED_THEME_INDEX) % CREATIVE_THEMES.length
-      : Math.floor(Math.random() * CREATIVE_THEMES.length);
+      : new Date().getUTCHours() % CREATIVE_THEMES.length;
   const theme = CREATIVE_THEMES[idx];
   const salt = Math.floor(Math.random() * 900000 + 100000);
 

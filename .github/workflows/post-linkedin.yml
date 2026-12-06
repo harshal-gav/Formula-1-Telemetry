@@ -2,8 +2,8 @@ name: Post to LinkedIn (Formula 1 Telemetry Promotion)
 
 on:
   schedule:
-    # Run 6 times a day (every 4 hours at 00:00, 04:00, 08:00, 12:00, 16:00, 20:00 UTC)
-    - cron: '0 */4 * * *'
+    # Run every hour at minute 0 (24 times per day)
+    - cron: '0 * * * *'
   workflow_dispatch:
     inputs:
       dry_run:
