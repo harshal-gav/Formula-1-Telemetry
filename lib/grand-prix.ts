@@ -1,5 +1,30 @@
 export type GrandPrixStatus = "completed" | "upcoming" | "live";
 
+export type GrandPrixWeekendStage =
+  | "race_live"
+  | "session_live"
+  | "weekend_live"
+  | "completed"
+  | "upcoming";
+
+export interface GrandPrixSessionWindow {
+  sessionKey?: number;
+  name: string;
+  type: string;
+  dateStart: string;
+  dateEnd: string;
+}
+
+export interface GrandPrixWeekendInfo {
+  status: GrandPrixStatus;
+  stage: GrandPrixWeekendStage;
+  label: string;
+  detail: string;
+  activeSession?: GrandPrixSessionWindow | null;
+  latestCompletedSession?: GrandPrixSessionWindow | null;
+  nextSession?: GrandPrixSessionWindow | null;
+}
+
 export interface GrandPrixCircuit {
   id: string;
   name: string;
@@ -18,6 +43,7 @@ export interface GrandPrixCircuit {
   drsZones: number;
   description: string;
   status: GrandPrixStatus;
+  weekendInfo?: GrandPrixWeekendInfo;
 
   // Enriched circuit telemetry specifications
   turns: number;
@@ -881,50 +907,195 @@ export const GRAND_PRIX_LIST: GrandPrixCircuit[] = [
 ];
 
 /**
- * Resolves the real-time status of a Grand Prix:
- * - "completed" if official results are published OR if the race session end time has passed
- * - "live" if the race start time has arrived and the session is underway (~3.5 hours window)
- * - "upcoming" if the race is scheduled in the future
+ * Parses a race start Date in UTC from YYYY-MM-DD and optional HH:MM:SSZ time.
  */
-export function getGrandPrixStatus(
-  gp: { date: string; time?: string; result?: any; status?: GrandPrixStatus },
-  now: Date = new Date()
-): GrandPrixStatus {
-  // If verified result is already populated, it is officially completed
-  if (gp.result && gp.result.winner) {
-    return "completed";
-  }
-
-  const timeStr = gp.time || "14:00:00Z";
-  const startDateTime = new Date(`${gp.date}T${timeStr}`);
-
-  // In case date parsing fails, fallback gracefully to static status or upcoming
-  if (isNaN(startDateTime.getTime())) {
-    return gp.status || "upcoming";
-  }
-
-  // Grand Prix session window: start time to start time + 3.5 hours (racing + podium + FIA checks)
-  const endDateTime = new Date(startDateTime.getTime() + 3.5 * 60 * 60 * 1000);
-  const currentTime = now.getTime();
-
-  if (currentTime < startDateTime.getTime()) {
-    return "upcoming";
-  } else if (currentTime >= startDateTime.getTime() && currentTime <= endDateTime.getTime()) {
-    return "live";
-  } else {
-    return "completed";
-  }
+export function getRaceStartDate(date: string, time?: string): Date {
+  const timeStr = time || "14:00:00Z";
+  return new Date(`${date}T${timeStr.endsWith("Z") || timeStr.includes("+") ? timeStr : `${timeStr}Z`}`);
 }
 
 /**
- * Returns the entire Grand Prix list with real-time dynamic statuses and optional live API enrichment
+ * Resolves full weekend-aware real-time status for a Grand Prix:
+ * - "completed" (`completed`): official race results published OR main Grand Prix end window has passed
+ * - "live" (`race_live`): main Grand Prix race session is currently underway
+ * - "live" (`session_live`): Practice, Sprint, or Qualifying session is currently underway
+ * - "live" (`weekend_live`): Grand Prix weekend has begun (FP1 started / ongoing), between sessions
+ * - "upcoming" (`upcoming`): weekend FP1 has not started yet
+ */
+export function getGrandPrixWeekendInfo(
+  gp: {
+    date: string;
+    time?: string;
+    result?: any;
+    status?: GrandPrixStatus;
+    weekendSessions?: GrandPrixSessionWindow[];
+    firstPracticeDate?: string;
+    firstPracticeTime?: string;
+  },
+  now: Date = new Date()
+): GrandPrixWeekendInfo {
+  const sessions = [...(gp.weekendSessions || [])].sort(
+    (a, b) => new Date(a.dateStart).getTime() - new Date(b.dateStart).getTime()
+  );
+
+  // If verified race result is already populated, the GP is completed
+  if (gp.result && gp.result.winner) {
+    return {
+      status: "completed",
+      stage: "completed",
+      label: "COMPLETED",
+      detail: `Winner: ${gp.result.winner}`,
+      latestCompletedSession: sessions[sessions.length - 1] || null,
+    };
+  }
+
+  const startDateTime = getRaceStartDate(gp.date, gp.time);
+  if (isNaN(startDateTime.getTime())) {
+    const fallbackStatus = gp.status || "upcoming";
+    return {
+      status: fallbackStatus,
+      stage: fallbackStatus === "live" ? "weekend_live" : fallbackStatus,
+      label: fallbackStatus === "live" ? "LIVE NOW" : fallbackStatus === "completed" ? "COMPLETED" : "UPCOMING",
+      detail: fallbackStatus === "completed" ? "Grand Prix completed" : `Race Date: ${gp.date}`,
+    };
+  }
+
+  const raceSession = sessions.find((s) => s.name.toLowerCase() === "race");
+  const raceStartMs = raceSession
+    ? new Date(raceSession.dateStart).getTime()
+    : startDateTime.getTime();
+  // FIA Race window: lights out + 3.5h for race, cooldown & FIA timing confirmation
+  const raceEndMs = Math.max(
+    raceStartMs + 3.5 * 60 * 60 * 1000,
+    raceSession ? new Date(raceSession.dateEnd).getTime() + 60 * 60 * 1000 : 0
+  );
+
+  const currentTime = now.getTime();
+
+  // Check if the main Grand Prix is finished (past race end window)
+  if (currentTime > raceEndMs) {
+    return {
+      status: "completed",
+      stage: "completed",
+      label: "COMPLETED",
+      detail: "Grand Prix concluded • Awaiting final classification",
+      latestCompletedSession: raceSession || sessions[sessions.length - 1] || null,
+    };
+  }
+
+  // Check if any official weekend session is actively live right now
+  const activeSession = sessions.find((s) => {
+    const sStart = new Date(s.dateStart).getTime();
+    const sEnd = new Date(s.dateEnd).getTime();
+    return currentTime >= sStart && currentTime <= sEnd;
+  });
+
+  const completedSessions = sessions.filter((s) => new Date(s.dateEnd).getTime() < currentTime);
+  const nextSession = sessions.find((s) => new Date(s.dateStart).getTime() > currentTime) || null;
+  const latestCompletedSession =
+    completedSessions.length > 0 ? completedSessions[completedSessions.length - 1] : null;
+
+  if (activeSession) {
+    const isRace = activeSession.name.toLowerCase() === "race";
+    return {
+      status: "live",
+      stage: isRace ? "race_live" : "session_live",
+      label: isRace ? "LIVE NOW" : `${activeSession.name.toUpperCase()} LIVE`,
+      detail: isRace
+        ? "Grand Prix race underway under official FIA timing"
+        : `${activeSession.name} session in progress`,
+      activeSession,
+      latestCompletedSession,
+      nextSession,
+    };
+  }
+
+  if (currentTime >= raceStartMs && currentTime <= raceEndMs) {
+    return {
+      status: "live",
+      stage: "race_live",
+      label: "LIVE NOW",
+      detail: "Grand Prix race in progress",
+      activeSession: raceSession || null,
+      latestCompletedSession,
+      nextSession: null,
+    };
+  }
+
+  // Determine start of GP weekend (earliest OpenF1 session, Jolpica FP1, or ~53h prior to lights out)
+  let weekendStartMs = raceStartMs - 53 * 60 * 60 * 1000;
+  if (sessions.length > 0) {
+    weekendStartMs = Math.min(weekendStartMs, new Date(sessions[0].dateStart).getTime());
+  } else if (gp.firstPracticeDate) {
+    const fpStart = getRaceStartDate(gp.firstPracticeDate, gp.firstPracticeTime || "09:30:00Z").getTime();
+    if (!isNaN(fpStart)) weekendStartMs = Math.min(weekendStartMs, fpStart);
+  }
+
+  if (currentTime >= weekendStartMs && currentTime < raceStartMs) {
+    const isSameDayAsRace = now.toISOString().slice(0, 10) === gp.date;
+    const qualiDone = completedSessions.some((s) => s.name.toLowerCase() === "qualifying");
+    const nextTimeStr = nextSession
+      ? new Date(nextSession.dateStart).toISOString().slice(11, 16) + " UTC"
+      : `${(gp.time || "14:00:00Z").slice(0, 5)} UTC`;
+
+    const detail = qualiDone
+      ? `Qualifying Complete • Race ${isSameDayAsRace ? "today" : gp.date} at ${nextTimeStr}`
+      : latestCompletedSession
+      ? `${latestCompletedSession.name} Complete • Next: ${nextSession?.name || "Qualifying"} (${nextTimeStr})`
+      : `Grand Prix weekend underway • Race ${isSameDayAsRace ? "today" : gp.date} at ${nextTimeStr}`;
+
+    return {
+      status: "live",
+      stage: "weekend_live",
+      label: isSameDayAsRace ? "LIVE • RACE DAY" : "LIVE WEEKEND",
+      detail,
+      activeSession: null,
+      latestCompletedSession,
+      nextSession: nextSession || {
+        name: "Race",
+        type: "Race",
+        dateStart: startDateTime.toISOString(),
+        dateEnd: new Date(raceEndMs).toISOString(),
+      },
+    };
+  }
+
+  return {
+    status: "upcoming",
+    stage: "upcoming",
+    label: "UPCOMING",
+    detail: `Race Date: ${gp.date}`,
+    nextSession: nextSession || null,
+  };
+}
+
+/**
+ * Resolves the real-time status of a Grand Prix ("completed", "live", or "upcoming").
+ */
+export function getGrandPrixStatus(
+  gp: {
+    date: string;
+    time?: string;
+    result?: any;
+    status?: GrandPrixStatus;
+    weekendSessions?: GrandPrixSessionWindow[];
+    firstPracticeDate?: string;
+    firstPracticeTime?: string;
+  },
+  now: Date = new Date()
+): GrandPrixStatus {
+  return getGrandPrixWeekendInfo(gp, now).status;
+}
+
+/**
+ * Returns the entire Grand Prix list with real-time dynamic statuses, OpenF1 sessions, and live race results.
  */
 export function getDynamicGrandPrixList(
   liveRaces?: any[],
-  now: Date = new Date()
+  now: Date = new Date(),
+  sessionsByLocation?: Map<string, GrandPrixSessionWindow[]>
 ): GrandPrixCircuit[] {
   return GRAND_PRIX_LIST.map((gp) => {
-    // If live API results match this round, enrich result data
     const liveMatch = liveRaces?.find((lr) => lr.round?.toString() === gp.round.toString());
     const hasLiveResults = liveMatch?.Results && liveMatch.Results.length > 0;
 
@@ -945,19 +1116,31 @@ export function getDynamicGrandPrixList(
       };
     }
 
-    const dynamicStatus = getGrandPrixStatus(
+    const locKey = (gp.locality || gp.country || gp.name).toLowerCase();
+    const weekendSessions =
+      sessionsByLocation?.get(gp.id.toLowerCase()) ||
+      sessionsByLocation?.get(locKey) ||
+      undefined;
+
+    const effectiveTime = gp.time || liveMatch?.time;
+    const weekendInfo = getGrandPrixWeekendInfo(
       {
         date: gp.date,
-        time: gp.time || liveMatch?.time,
+        time: effectiveTime,
         result,
         status: gp.status,
+        weekendSessions,
+        firstPracticeDate: liveMatch?.FirstPractice?.date,
+        firstPracticeTime: liveMatch?.FirstPractice?.time,
       },
       now
     );
 
     return {
       ...gp,
-      status: dynamicStatus,
+      time: effectiveTime,
+      status: weekendInfo.status,
+      weekendInfo,
       result,
     };
   });

@@ -6,12 +6,10 @@ import { Trophy, Users, Shield, Calendar, ArrowRight } from "lucide-react";
 import { QuickAnswer } from "@/components/ui/quick-answer";
 import { FAQAccordion } from "@/components/ui/faq-accordion";
 import { ProMarketingCard } from "@/components/pro/pro-marketing-card";
-import { PRO_DRIVERS } from "@/lib/drivers";
 import { getTeamColor } from "@/lib/utils";
-import { jolpica } from "@/lib/api/jolpica";
-import { DriverStanding, ConstructorStanding } from "@/lib/api/types";
+import { getLiveStandingsSnapshot } from "@/lib/api/f1-live-server";
 
-export const revalidate = 1800; // ISR every 30 minutes
+export const revalidate = 300; // ISR every 5 minutes
 
 const CANONICAL_URL = "https://www.formula1telemetry.com/standings";
 
@@ -31,84 +29,37 @@ export const metadata: Metadata = {
   },
 };
 
-const CONSTRUCTORS_LIST = [
-  { position: "1", id: "mercedes", name: "Mercedes", points: "709", wins: "13", color: "#27F4D2" },
-  { position: "2", id: "ferrari", name: "Ferrari", points: "531", wins: "2", color: "#E80020" },
-  { position: "3", id: "red_bull", name: "Red Bull Racing", points: "456", wins: "4", color: "#3671C6" },
-  { position: "4", id: "mclaren", name: "McLaren", points: "456", wins: "3", color: "#FF8000" },
-  { position: "5", id: "rb", name: "RB F1 Team", points: "116", wins: "0", color: "#6692FF" },
-  { position: "6", id: "alpine", name: "Alpine", points: "87", wins: "0", color: "#FF87BC" },
-  { position: "7", id: "haas", name: "Haas F1 Team", points: "31", wins: "0", color: "#B6BABD" },
-  { position: "8", id: "audi", name: "Audi", points: "29", wins: "0", color: "#E21B23" },
-  { position: "9", id: "williams", name: "Williams", points: "16", wins: "0", color: "#64C4FF" },
-  { position: "10", id: "aston_martin", name: "Aston Martin", points: "7", wins: "0", color: "#229971" },
-  { position: "11", id: "cadillac", name: "Cadillac F1 Team", points: "0", wins: "0", color: "#D4AF37" },
-];
-
-const STANDINGS_FAQS = [
-  {
-    question: "Who leads the 2026 Formula 1 World Championship?",
-    answer:
-      "Andrea Kimi Antonelli leads the 2026 Drivers' Championship with 427 points and 10 victories driving for Mercedes, followed by Red Bull Racing's Max Verstappen (316 points) and Mercedes' George Russell (282 points).",
-  },
-  {
-    question: "How are points awarded in Formula 1?",
-    answer:
-      "Championship points are awarded to the top 10 finishers in a Grand Prix: 25-18-15-12-10-8-6-4-2-1. Sprint races award 8-7-6-5-4-3-2-1 to the top 8 finishers.",
-  },
-  {
-    question: "Which team leads the 2026 Constructors' Championship?",
-    answer:
-      "Mercedes holds P1 in the World Constructors' Championship with 709 points and 13 victories, followed by Scuderia Ferrari (531 points) and Red Bull Racing (456 points).",
-  },
-  {
-    question: "How often is this standings table updated?",
-    answer:
-      "The championship standings are refreshed automatically from official timing classifications after each Grand Prix.",
-  },
-];
-
 export default async function StandingsPage() {
-  let liveDrivers: DriverStanding[] = [];
-  let liveConstructors: ConstructorStanding[] = [];
-  try {
-    const [dRes, cRes] = await Promise.all([
-      jolpica.getDriverStandings("current"),
-      jolpica.getConstructorStandings("current"),
-    ]);
-    liveDrivers = dRes;
-    liveConstructors = cRes;
-  } catch (err) {
-    console.warn("Jolpica standings fetch fallback to local dataset:", err);
-  }
+  const { drivers: driversList, constructors: constructorsList } =
+    await getLiveStandingsSnapshot();
 
-  const driversList =
-    liveDrivers.length > 0
-      ? liveDrivers.map((d) => ({
-          id: d.Driver.driverId,
-          championshipRank: parseInt(d.position, 10),
-          name: `${d.Driver.givenName} ${d.Driver.familyName}`,
-          number: parseInt(d.Driver.permanentNumber || "0", 10),
-          constructorId: d.Constructors[0]?.constructorId || "",
-          constructorName: d.Constructors[0]?.name || "",
-          teamColor: getTeamColor(d.Constructors[0]?.constructorId || ""),
-          country: d.Driver.nationality,
-          seasonPoints: parseFloat(d.points),
-          wins: parseInt(d.wins, 10),
-        }))
-      : PRO_DRIVERS;
+  const p1 = driversList[0];
+  const p2 = driversList[1];
+  const p3 = driversList[2];
+  const c1 = constructorsList[0];
+  const c2 = constructorsList[1];
+  const c3 = constructorsList[2];
 
-  const constructorsList =
-    liveConstructors.length > 0
-      ? liveConstructors.map((c) => ({
-          position: c.position,
-          id: c.Constructor.constructorId,
-          name: c.Constructor.name,
-          points: c.points,
-          wins: c.wins,
-          color: getTeamColor(c.Constructor.constructorId),
-        }))
-      : CONSTRUCTORS_LIST;
+  const dynamicFaqs = [
+    {
+      question: "Who leads the 2026 Formula 1 World Championship?",
+      answer: `${p1.name} leads the 2026 Drivers' Championship with ${p1.seasonPoints} points and ${p1.wins} victories driving for ${p1.constructorName}, followed by ${p2.constructorName}'s ${p2.name} (${p2.seasonPoints} points) and ${p3.constructorName}'s ${p3.name} (${p3.seasonPoints} points).`,
+    },
+    {
+      question: "How are points awarded in Formula 1?",
+      answer:
+        "Championship points are awarded to the top 10 finishers in a Grand Prix: 25-18-15-12-10-8-6-4-2-1. Sprint races award 8-7-6-5-4-3-2-1 to the top 8 finishers.",
+    },
+    {
+      question: "Which team leads the 2026 Constructors' Championship?",
+      answer: `${c1.name} holds P1 in the World Constructors' Championship with ${c1.points} points and ${c1.wins} victories, followed by ${c2.name} (${c2.points} points) and ${c3.name} (${c3.points} points).`,
+    },
+    {
+      question: "How often is this standings table updated?",
+      answer:
+        "The championship standings are refreshed automatically from official timing classifications after each Grand Prix.",
+    },
+  ];
 
   const lastUpdated = new Date().toISOString();
 
@@ -152,7 +103,7 @@ export default async function StandingsPage() {
   const faqSchema = {
     "@context": "https://schema.org",
     "@type": "FAQPage",
-    mainEntity: STANDINGS_FAQS.map((faq) => ({
+    mainEntity: dynamicFaqs.map((faq) => ({
       "@type": "Question",
       name: faq.question,
       acceptedAnswer: {
@@ -205,7 +156,7 @@ export default async function StandingsPage() {
 
           <QuickAnswer
             question="What are the 2026 Formula 1 standings?"
-            answer="In the 2026 Formula 1 World Championship, Andrea Kimi Antonelli leads the Drivers' Championship with 427 points and 10 victories for Mercedes, followed by Red Bull Racing's Max Verstappen (316 pts, 4 wins) and Mercedes' George Russell (282 pts, 3 wins). Mercedes leads the World Constructors' Championship with 709 points ahead of Ferrari (531 pts)."
+            answer={`In the 2026 Formula 1 World Championship, ${p1.name} leads the Drivers' Championship with ${p1.seasonPoints} points and ${p1.wins} victories for ${p1.constructorName}, followed by ${p2.constructorName}'s ${p2.name} (${p2.seasonPoints} pts) and ${p3.constructorName}'s ${p3.name} (${p3.seasonPoints} pts). ${c1.name} leads the World Constructors' Championship with ${c1.points} points ahead of ${c2.name} (${c2.points} pts).`}
           />
 
           <p className="text-xs sm:text-sm text-zinc-400 max-w-xl">
@@ -372,7 +323,7 @@ export default async function StandingsPage() {
 
         {/* Compact, Crawlable FAQ Accordion */}
         <FAQAccordion
-          items={STANDINGS_FAQS}
+          items={dynamicFaqs}
           title="Championship Standings FAQ"
           subtitle="Technical answers regarding scoring systems, sprint points, and championship deciders."
           className="pt-6 border-t border-zinc-800/80"

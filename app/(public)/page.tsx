@@ -22,8 +22,13 @@ import { ProMarketingCard } from "@/components/pro/pro-marketing-card";
 import { LazyTelemetryPreview } from "@/components/racing/lazy-telemetry-preview";
 import { PRO_DRIVERS } from "@/lib/drivers";
 import { GRAND_PRIX_LIST } from "@/lib/grand-prix";
+import {
+  getLiveStandingsSnapshot,
+  getRoundLiveDetails,
+  getSeasonRacesEnriched,
+} from "@/lib/api/f1-live-server";
 
-export const revalidate = 3600; // ISR hourly
+export const revalidate = 300; // ISR every 5 minutes for live weekend updates
 
 const CANONICAL_URL = "https://www.formula1telemetry.com";
 
@@ -70,9 +75,20 @@ const FAQS = [
   },
 ];
 
-export default function LandingPage() {
-  const topDrivers = PRO_DRIVERS.slice(0, 3);
-  const featuredCircuits = GRAND_PRIX_LIST.slice(0, 4);
+export default async function LandingPage() {
+  const [standings, seasonData] = await Promise.all([
+    getLiveStandingsSnapshot(),
+    getSeasonRacesEnriched(new Date()),
+  ]);
+
+  const activeWeekendDetails = seasonData.liveGP
+    ? await getRoundLiveDetails(seasonData.liveGP).catch(() => null)
+    : null;
+  const poleDriver = activeWeekendDetails?.qualifyingResults?.[0];
+
+  const topDrivers = standings.drivers.slice(0, 3);
+  const featuredCircuits = GRAND_PRIX_LIST.filter((c) => c.round > 0).slice(0, 4);
+  const focusGP = seasonData.liveGP || seasonData.nextUpcomingGP || seasonData.latestCompletedGP;
 
   const softwareAppSchema = {
     "@context": "https://schema.org",
@@ -173,6 +189,47 @@ export default function LandingPage() {
                 </Button>
               </Link>
             </div>
+
+            {/* Live Weekend / Race Pulse Banner */}
+            {focusGP && (
+              <div className="max-w-3xl mx-auto p-3.5 sm:p-4 rounded-xl bg-carbon-900/90 border border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+                    <Badge
+                      variant={focusGP.status === "live" ? "racing" : "secondary"}
+                      className={`text-[10px] ${focusGP.status === "live" ? "bg-red-600 text-white animate-pulse" : ""}`}
+                    >
+                      {focusGP.weekendInfo?.label || (focusGP.status === "live" ? "LIVE WEEKEND" : focusGP.status.toUpperCase())}
+                    </Badge>
+                    <span className="text-zinc-400">ROUND {focusGP.round} • {focusGP.circuitName}</span>
+                  </div>
+                  <p className="text-sm sm:text-base font-bold text-white">
+                    {focusGP.name}
+                    {poleDriver ? (
+                      <span className="text-xs font-mono font-normal text-amber-400 ml-2">
+                        • Pole: {poleDriver.Driver.givenName} {poleDriver.Driver.familyName} ({poleDriver.Q3 || poleDriver.Q2 || poleDriver.Q1})
+                      </span>
+                    ) : focusGP.weekendInfo?.detail ? (
+                      <span className="text-xs font-mono font-normal text-zinc-400 ml-2">
+                        • {focusGP.weekendInfo.detail}
+                      </span>
+                    ) : null}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Link href={`/races/${focusGP.round}`}>
+                    <Button variant="secondary" size="sm" className="text-xs font-mono h-8">
+                      Race Center
+                    </Button>
+                  </Link>
+                  <Link href="/races">
+                    <Button variant="ghost" size="sm" className="text-xs font-mono h-8 text-zinc-300">
+                      Calendar
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+            )}
 
             {/* Championship Leaders Quick Ticker */}
             <div className="pt-6 flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-xs font-mono text-zinc-400">

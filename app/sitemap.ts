@@ -28,6 +28,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${CANONICAL_BASE_URL}/methodology`, lastModified: lastSyncDate, changeFrequency: "monthly", priority: 0.6 },
     { url: `${CANONICAL_BASE_URL}/changelog`, lastModified: lastSyncDate, changeFrequency: "weekly", priority: 0.6 },
     { url: `${CANONICAL_BASE_URL}/pro`, lastModified: lastSyncDate, changeFrequency: "weekly", priority: 0.7 },
+    { url: `${CANONICAL_BASE_URL}/pro/live-timing`, lastModified: lastSyncDate, changeFrequency: "weekly", priority: 0.75 },
     { url: `${CANONICAL_BASE_URL}/pro/telemetry`, lastModified: lastSyncDate, changeFrequency: "weekly", priority: 0.7 },
     { url: `${CANONICAL_BASE_URL}/pro/strategy`, lastModified: lastSyncDate, changeFrequency: "weekly", priority: 0.7 },
     { url: `${CANONICAL_BASE_URL}/pro/replay`, lastModified: lastSyncDate, changeFrequency: "weekly", priority: 0.7 },
@@ -46,15 +47,15 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.8,
   }));
 
-  // 24 Programmatic Circuit telemetry pages
-  const circuitRoutes: MetadataRoute.Sitemap = dynamicGPs.map((gp) => ({
+  // 23 Programmatic Circuit telemetry pages
+  const circuitRoutes: MetadataRoute.Sitemap = dynamicGPs.filter((gp) => gp.round > 0).map((gp) => ({
     url: `${CANONICAL_BASE_URL}/circuits/${gp.id}`,
     lastModified: lastSyncDate,
     changeFrequency: "monthly",
     priority: 0.75,
   }));
 
-  // 20 Programmatic Driver profile pages
+  // 25 Programmatic Driver profile pages
   const driverRoutes: MetadataRoute.Sitemap = PRO_DRIVERS.map((d) => ({
     url: `${CANONICAL_BASE_URL}/drivers/${d.id}`,
     lastModified: lastSyncDate,

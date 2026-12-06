@@ -620,7 +620,7 @@ export default async function GuideDetailPage({
                 Reviewed by {guide.reviewer.name}
               </span>
               <span>•</span>
-              <span>Updated Nov 10, 2026</span>
+              <span>Updated Dec 6, 2026</span>
             </div>
           </div>
         </header>

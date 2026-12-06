@@ -26,15 +26,15 @@ export const metadata: Metadata = {
 
 const CHANGELOG_ITEMS = [
   {
-    date: "November 10, 2026",
-    version: "v2.4.0",
-    title: "Championship Classification & Abu Dhabi Telemetry Sync",
+    date: "December 6, 2026",
+    version: "v2.5.0",
+    title: "Live Timing Tower, 2026 Abu Dhabi Weekend Sync & Telemetry Speed Upgrade",
     badge: "DATA SYNC",
     changes: [
-      "Synchronized official FIA championship points standings following Round 24.",
-      "Published high-resolution telemetry traces and braking zones for the 2026 season finale.",
-      "Updated tyre degradation curves and stint lifespan models across all 24 circuits.",
-      "Exposed public JSON results feed at /api/feed/results.json.",
+      "Synchronized official 2026 FIA championship standings and Abu Dhabi GP Round 23 weekend sessions.",
+      "Added Pro Live Timing Console with 24-segment mini-sectors, GPS track map, Race Control, and Team Radio.",
+      "Updated tyre degradation curves and stint lifespan models across all 23 circuits.",
+      "Exposed real-time public JSON feed at /api/feed/results.",
     ],
   },
   {
@@ -43,7 +43,7 @@ const CHANGELOG_ITEMS = [
     title: "Dual-Driver Overlay Engine & High-Frequency Throttle Logging",
     badge: "FEATURE",
     changes: [
-      "Engineered client-side dual-driver dropdown selection across the full 20-driver grid.",
+      "Engineered client-side dual-driver dropdown selection across the full 25-driver championship grid.",
       "Optimized DOM rendering with single-data source interaction-based option population.",
       "Added accessible data table alternatives for all telemetry curves.",
       "Upgraded server components for instant bot crawlability and sub-2.5s LCP on mobile.",
@@ -57,7 +57,7 @@ const CHANGELOG_ITEMS = [
     changes: [
       "Integrated 10,000-iteration Monte Carlo race simulation engine.",
       "Calibrated circuit safety car probabilities based on 10-year historical incidence rates.",
-      "Added pit lane loss delta benchmarks across all 24 Grand Prix venues.",
+      "Added pit lane loss delta benchmarks across all 23 Grand Prix venues.",
     ],
   },
 ];

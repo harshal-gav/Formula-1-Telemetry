@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     template: "%s | Formula 1 Telemetry",
   },
   description:
-    "Compare Formula 1 car telemetry traces, speed traps, tyre degradation models, session replays, and predictive race outcomes across 24 Grand Prix.",
+    "Compare Formula 1 car telemetry traces, speed traps, tyre degradation models, session replays, and predictive race outcomes across 23 Grand Prix.",
   authors: [{ name: "Formula 1 Telemetry Analytics Team" }],
   creator: "Formula 1 Telemetry",
   alternates: {

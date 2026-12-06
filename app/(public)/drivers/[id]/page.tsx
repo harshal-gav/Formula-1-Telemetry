@@ -20,9 +20,10 @@ import {
 import { QuickAnswer } from "@/components/ui/quick-answer";
 import { ProMarketingCard } from "@/components/pro/pro-marketing-card";
 import { PRO_DRIVERS, ProDriver } from "@/lib/drivers";
+import { getLiveStandingsSnapshot, matchDriverProfile } from "@/lib/api/f1-live-server";
 import { getTeamColor } from "@/lib/utils";
 
-export const revalidate = 3600; // ISR hourly
+export const revalidate = 300; // ISR every 5 mins
 
 export function generateStaticParams() {
   return PRO_DRIVERS.map((d) => ({ id: d.id }));
@@ -30,16 +31,26 @@ export function generateStaticParams() {
 
 const CANONICAL_BASE = "https://www.formula1telemetry.com/drivers";
 
-function findDriver(idParam: string): ProDriver | undefined {
-  const norm = decodeURIComponent(idParam).toLowerCase().trim();
-  return PRO_DRIVERS.find(
-    (d) =>
+function normalizeSlug(v: string): string {
+  return v
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+function findDriver(idParam: string, list: ProDriver[] = PRO_DRIVERS): ProDriver | undefined {
+  const norm = normalizeSlug(decodeURIComponent(idParam));
+  return list.find((d) => {
+    const cleanName = normalizeSlug(d.name);
+    return (
       d.id.toLowerCase() === norm ||
       d.code.toLowerCase() === norm ||
-      d.name.toLowerCase().replace(/[^a-z0-9]+/g, "_") === norm ||
-      d.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") === norm ||
-      d.name.toLowerCase().split(" ").pop()?.toLowerCase() === norm
-  );
+      cleanName.replace(/[^a-z0-9]+/g, "_") === norm ||
+      cleanName.replace(/[^a-z0-9]+/g, "-") === norm ||
+      cleanName.split(" ").pop() === norm
+    );
+  });
 }
 
 export async function generateMetadata({
@@ -81,7 +92,10 @@ export default async function DriverDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const driver = findDriver(id);
+  const { drivers: liveDrivers } = await getLiveStandingsSnapshot();
+  const matchedLive = findDriver(id, liveDrivers);
+  const matchedStatic = findDriver(id, PRO_DRIVERS) || (matchedLive ? matchDriverProfile(matchedLive.code, matchedLive.name, matchedLive.id) : undefined);
+  const driver = matchedLive || matchedStatic;
 
   if (!driver) {
     notFound();
@@ -259,7 +273,7 @@ export default async function DriverDetailPage({
               Analyzing high-frequency brake and throttle telemetry data reveals exceptional deceleration control into heavy braking zones exceeding 4.8G. {driver.name} utilizes progressive trail-braking to maintain front-axle aerodynamic load and steering authority right up to the apex curb. This driving dynamic minimizes understeer tendencies and enables earlier vehicle rotation, setting up flat-out acceleration runs down subsequent straights and through DRS zones.
             </p>
             <p>
-              On tyre degradation management, {driver.name} consistently maintains stable stint degradation slopes, preserving the delicate tread surface on both Medium and Hard compounds during long green-flag sequences. Currently positioned at <strong>P{driver.championshipRank} in the World Championship with {driver.seasonPoints} points</strong>, their telemetry consistency remains a vital asset in {driver.constructorName}&apos;s championship campaign across all 24 Grand Prix circuits.
+              On tyre degradation management, {driver.name} consistently maintains stable stint degradation slopes, preserving the delicate tread surface on both Medium and Hard compounds during long green-flag sequences. Currently positioned at <strong>P{driver.championshipRank} in the World Championship with {driver.seasonPoints} points</strong>, their telemetry consistency remains a vital asset in {driver.constructorName}&apos;s championship campaign across all 23 Grand Prix circuits.
             </p>
           </div>
 

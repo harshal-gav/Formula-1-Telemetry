@@ -61,14 +61,21 @@ async function fetchJolpica<T>(endpoint: string, ttlMinutes = 30): Promise<T> {
   const cached = getCache<T>(cacheKey);
   if (cached) return cached;
 
-  const url = `${JOLPICA_BASE_URL}${endpoint}`;
+  const normalized = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
+  // Browser requests proxy via Next.js server so Cloudflare does not block client User-Agent headers
+  const url =
+    typeof window !== "undefined"
+      ? `/api/f1/jolpica?endpoint=${encodeURIComponent(normalized)}`
+      : `${JOLPICA_BASE_URL}${normalized}`;
   try {
     const res = await fetch(url, {
       headers: {
         Accept: "application/json",
-        "User-Agent": "Formula1Telemetry/1.0 (Next.js Application; +https://www.formula1telemetry.com)",
+        ...(typeof window === "undefined"
+          ? { "User-Agent": "Formula1Telemetry/1.0 (Next.js Application; +https://www.formula1telemetry.com)" }
+          : {}),
       },
-      next: { revalidate: ttlMinutes * 60 },
+      ...(typeof window === "undefined" ? { next: { revalidate: ttlMinutes * 60 } } : {}),
     });
 
     if (res.status === 429) {

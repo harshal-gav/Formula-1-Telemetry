@@ -6,10 +6,10 @@ import { Users, ChevronRight, User, Activity, Award } from "lucide-react";
 import { QuickAnswer } from "@/components/ui/quick-answer";
 import { FAQAccordion } from "@/components/ui/faq-accordion";
 import { ProMarketingCard } from "@/components/pro/pro-marketing-card";
-import { PRO_DRIVERS } from "@/lib/drivers";
 import { getTeamColor } from "@/lib/utils";
+import { getLiveStandingsSnapshot } from "@/lib/api/f1-live-server";
 
-export const revalidate = 3600; // ISR hourly
+export const revalidate = 300; // ISR every 5 minutes
 
 const CANONICAL_URL = "https://www.formula1telemetry.com/drivers";
 
@@ -23,7 +23,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "2026 F1 Drivers Grid & Profiles | Formula 1 Telemetry",
     description:
-      "Profiles, career statistics, telemetry offsets, and championship standings for all 20 active Formula 1 drivers.",
+      "Profiles, career statistics, telemetry offsets, and championship standings for all 25 active Formula 1 drivers.",
     url: CANONICAL_URL,
     type: "website",
   },
@@ -52,8 +52,8 @@ const DRIVER_FAQS = [
   },
 ];
 
-export default function DriversPage() {
-  const drivers = PRO_DRIVERS;
+export default async function DriversPage() {
+  const { drivers } = await getLiveStandingsSnapshot();
 
   const breadcrumbsSchema = {
     "@context": "https://schema.org",
@@ -127,7 +127,7 @@ export default function DriversPage() {
           </p>
         </header>
 
-        {/* Grid of 20 Drivers (Server-rendered HTML) */}
+        {/* Grid of 2026 Championship Drivers (Server-rendered HTML) */}
         <section aria-label="Championship Drivers" className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
           {drivers.map((driver) => {
             const teamColor = driver.teamColor || getTeamColor(driver.constructorId);

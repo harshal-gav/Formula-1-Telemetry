@@ -144,7 +144,7 @@ export default async function CircuitDetailPage({
             className="inline-flex items-center gap-1.5 text-xs font-mono text-zinc-400 hover:text-white transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to 24 Circuits Directory</span>
+            <span>Back to 23 Circuits Directory</span>
           </Link>
           <nav aria-label="Breadcrumb" className="text-xs font-mono text-zinc-500 hidden sm:flex items-center gap-2">
             <Link href="/" className="hover:text-zinc-300">Home</Link>

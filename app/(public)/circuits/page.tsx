@@ -15,14 +15,14 @@ const CANONICAL_URL = "https://www.formula1telemetry.com/circuits";
 export const metadata: Metadata = {
   title: "2026 F1 Circuits & Track Telemetry Benchmarks | F1 Telemetry",
   description:
-    "Explore all 24 Formula 1 Grand Prix circuits. Track lengths, turn counts, DRS zones, speed trap benchmarks, lap records, and aerodynamic demands.",
+    "Explore all 23 Formula 1 Grand Prix circuits. Track lengths, turn counts, DRS zones, speed trap benchmarks, lap records, and aerodynamic demands.",
   alternates: {
     canonical: CANONICAL_URL,
   },
   openGraph: {
     title: "2026 F1 Circuits & Track Telemetry Benchmarks | F1 Telemetry",
     description:
-      "Comprehensive telemetry specs, speed traps, and lap records across all 24 World Championship circuits.",
+      "Comprehensive telemetry specs, speed traps, and lap records across all 23 World Championship circuits.",
     url: CANONICAL_URL,
     type: "website",
   },

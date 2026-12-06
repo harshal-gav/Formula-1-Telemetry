@@ -6,14 +6,9 @@ import { Calendar, MapPin, ChevronRight, Flag, Activity, Gauge } from "lucide-re
 import { QuickAnswer } from "@/components/ui/quick-answer";
 import { FAQAccordion } from "@/components/ui/faq-accordion";
 import { ProMarketingCard } from "@/components/pro/pro-marketing-card";
-import {
-  GRAND_PRIX_LIST,
-  getDynamicGrandPrixList,
-} from "@/lib/grand-prix";
-import { jolpica } from "@/lib/api/jolpica";
-import { Race } from "@/lib/api/types";
+import { getSeasonRacesEnriched } from "@/lib/api/f1-live-server";
 
-export const revalidate = 1800; // ISR every 30 mins
+export const revalidate = 300; // ISR every 5 mins for live weekend status
 
 const CANONICAL_URL = "https://www.formula1telemetry.com/races";
 
@@ -57,14 +52,7 @@ const RACES_FAQS = [
 ];
 
 export default async function RacesPage() {
-  let liveRaces: Race[] = [];
-  try {
-    liveRaces = await jolpica.getRaces("current");
-  } catch (err) {
-    console.warn("Jolpica live races fetch fallback to local dynamic dataset:", err);
-  }
-
-  const races = getDynamicGrandPrixList(liveRaces);
+  const { races } = await getSeasonRacesEnriched(new Date());
 
   const breadcrumbsSchema = {
     "@context": "https://schema.org",
@@ -158,7 +146,7 @@ export default async function RacesPage() {
                             variant={isLive ? "racing" : isCompleted ? "secondary" : "outline"}
                             className={`text-[10px] ${isLive ? "bg-red-600 text-white animate-pulse" : ""}`}
                           >
-                            {isLive ? "LIVE NOW" : isCompleted ? "COMPLETED" : "UPCOMING"}
+                            {race.weekendInfo?.label || (isLive ? "LIVE NOW" : isCompleted ? "COMPLETED" : "UPCOMING")}
                           </Badge>
                         </div>
                         <ChevronRight className="w-4 h-4 text-zinc-600 group-hover:text-white transition-colors" />
@@ -180,9 +168,9 @@ export default async function RacesPage() {
                             <span>Winner: {race.result.winner}</span>
                           </div>
                         ) : isLive ? (
-                          <div className="mt-2 text-xs font-mono text-red-400 font-semibold flex items-center gap-1 animate-pulse">
-                            <span className="w-2 h-2 rounded-full bg-racing-red" />
-                            <span>Session in Progress</span>
+                          <div className="mt-2 text-xs font-mono text-red-400 font-semibold flex items-center gap-1.5">
+                            <span className="w-2 h-2 rounded-full bg-racing-red animate-ping shrink-0" />
+                            <span>{race.weekendInfo?.detail || "Race Weekend in Progress"}</span>
                           </div>
                         ) : (
                           <div className="mt-2 text-xs font-mono text-zinc-500 flex items-center gap-1">

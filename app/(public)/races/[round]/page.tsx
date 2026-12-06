@@ -17,15 +17,17 @@ import {
   Flag,
   Shield,
   Layers,
+  Clock,
+  CheckCircle2,
+  Trophy,
 } from "lucide-react";
 import { QuickAnswer } from "@/components/ui/quick-answer";
 import { ProMarketingCard } from "@/components/pro/pro-marketing-card";
-import { GRAND_PRIX_LIST, GrandPrixCircuit, getGrandPrixStatus } from "@/lib/grand-prix";
+import { GRAND_PRIX_LIST, GrandPrixCircuit } from "@/lib/grand-prix";
 import { PRO_DRIVERS } from "@/lib/drivers";
-import { jolpica } from "@/lib/api/jolpica";
-import { Race } from "@/lib/api/types";
+import { getRoundLiveDetails } from "@/lib/api/f1-live-server";
 
-export const revalidate = 1800; // ISR every 30 mins
+export const revalidate = 300; // ISR every 5 mins for live sessions & results
 
 export function generateStaticParams() {
   return GRAND_PRIX_LIST.filter((gp) => gp.round > 0).map((gp) => ({ round: gp.round.toString() }));
@@ -82,42 +84,17 @@ export default async function RaceDetailPage({
   params: Promise<{ round: string }>;
 }) {
   const { round } = await params;
-  const gp = findGrandPrix(round);
+  const rawGp = findGrandPrix(round);
 
-  if (!gp) {
+  if (!rawGp) {
     notFound();
   }
 
-  // Fetch live race results from Jolpica for this round in real-time
-  let liveRace: Race | null = null;
-  try {
-    liveRace = await jolpica.getRaceResults("current", gp.round.toString());
-  } catch {}
+  const details = await getRoundLiveDetails(rawGp, new Date());
+  const { gp, weekendInfo, sessions, raceResults, qualifyingResults, effectiveResult } = details;
 
-  const dynamicStatus = getGrandPrixStatus(gp);
-  const liveResults = liveRace?.Results && liveRace.Results.length > 0 ? liveRace.Results : null;
-  const isCompleted = dynamicStatus === "completed" || !!liveResults || !!gp.result;
-  const isLive = !isCompleted && dynamicStatus === "live";
-
-  const effectiveResult = liveResults
-    ? {
-        winner: `${liveResults[0].Driver.givenName} ${liveResults[0].Driver.familyName}`,
-        team: liveResults[0].Constructor.name,
-        winningTime: liveResults[0].Time?.time || "Finished",
-        p2: liveResults[1]
-          ? `${liveResults[1].Driver.givenName} ${liveResults[1].Driver.familyName} (${liveResults[1].Constructor.name})`
-          : gp.result?.p2 || "Official Classification",
-        p3: liveResults[2]
-          ? `${liveResults[2].Driver.givenName} ${liveResults[2].Driver.familyName} (${liveResults[2].Constructor.name})`
-          : gp.result?.p3 || "Official Classification",
-        fastestLap: (() => {
-          const fl = liveResults.find((r) => r.FastestLap?.rank === "1");
-          return fl
-            ? `${fl.Driver.givenName} ${fl.Driver.familyName} (${fl.FastestLap?.Time?.time || ""})`
-            : gp.result?.fastestLap || "Recorded";
-        })(),
-      }
-    : gp.result;
+  const isCompleted = weekendInfo.status === "completed";
+  const isLive = weekendInfo.status === "live";
 
   const canonicalUrl = `${CANONICAL_BASE}/${gp.round}`;
 
@@ -127,7 +104,7 @@ export default async function RaceDetailPage({
     "@id": `${canonicalUrl}/#event`,
     name: `2026 ${gp.name}`,
     description: gp.description,
-    startDate: `${gp.date}T14:00:00Z`,
+    startDate: `${gp.date}T${gp.time || "14:00:00Z"}`,
     location: {
       "@type": "Place",
       name: gp.circuitName,
@@ -210,7 +187,7 @@ export default async function RaceDetailPage({
               variant={isLive ? "racing" : isCompleted ? "secondary" : "outline"}
               className={`text-xs ${isLive ? "bg-red-600 text-white animate-pulse" : ""}`}
             >
-              {isLive ? "LIVE EVENT IN PROGRESS" : isCompleted ? "OFFICIAL COMPLETED EVENT" : "UPCOMING EVENT"}
+              {weekendInfo.label}
             </Badge>
             <span className="text-xs font-mono text-zinc-400">{gp.country} ({gp.date})</span>
           </div>
@@ -240,19 +217,64 @@ export default async function RaceDetailPage({
           </div>
         </header>
 
-        {/* Live Session Alert Banner */}
+        {/* Live Session / Weekend Alert Banner */}
         {isLive && (
           <section aria-label="Live Session Progress" className="p-6 rounded-2xl bg-carbon-900 border border-red-500/40 shadow-xl space-y-3">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-white font-bold text-base">
                 <span className="w-2.5 h-2.5 rounded-full bg-racing-red animate-ping" />
-                <span>Grand Prix Session Live Now</span>
+                <span>
+                  {weekendInfo.stage === "race_live" || weekendInfo.stage === "session_live"
+                    ? `${weekendInfo.activeSession?.name || "Grand Prix"} Live Now`
+                    : `${gp.name} Race Weekend Underway`}
+                </span>
               </div>
-              <Badge variant="racing" className="text-[10px] animate-pulse">TRACK GREEN</Badge>
+              <Badge variant="racing" className="text-[10px] animate-pulse">{weekendInfo.label}</Badge>
             </div>
             <p className="text-xs font-mono text-zinc-300">
-              The {gp.name} is currently live under official FIA timing at {gp.circuitName}. High-frequency telemetry streams are capturing lap times, sector deltas, and speed traps. Final classifications will update once the checkered flag waves.
+              {weekendInfo.detail}. Real-time session schedules and completed Qualifying times at {gp.circuitName} update automatically below as FIA timing publishes classifications.
             </p>
+          </section>
+        )}
+
+        {/* Weekend Session Schedule Strip */}
+        {sessions.length > 0 && (
+          <section aria-label="Grand Prix Weekend Schedule" className="p-5 rounded-2xl bg-carbon-900/80 border border-zinc-800 space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-bold text-white uppercase tracking-wide flex items-center gap-2">
+                <Clock className="w-4 h-4 text-racing-red" />
+                <span>Weekend Session Timetable (UTC)</span>
+              </h2>
+              <span className="text-[11px] font-mono text-zinc-500">{sessions.length} SESSIONS</span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 font-mono text-xs">
+              {sessions.map((s) => (
+                <div
+                  key={`${s.name}-${s.dateStart}`}
+                  className={`p-3 rounded-xl border ${
+                    s.status === "live"
+                      ? "border-red-500 bg-red-950/30"
+                      : s.status === "completed"
+                      ? "border-emerald-500/30 bg-zinc-950/80"
+                      : "border-zinc-800 bg-zinc-950/60"
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-1 mb-1">
+                    <span className="font-bold text-white truncate">{s.name}</span>
+                    {s.status === "completed" ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                    ) : s.status === "live" ? (
+                      <span className="text-[10px] text-red-400 font-bold animate-pulse">LIVE</span>
+                    ) : (
+                      <span className="text-[10px] text-zinc-500">NEXT</span>
+                    )}
+                  </div>
+                  <span className="text-[11px] text-zinc-400 block">
+                    {s.dateStart.slice(0, 10)} • {s.dateStart.slice(11, 16)} UTC
+                  </span>
+                </div>
+              ))}
+            </div>
           </section>
         )}
 
@@ -286,9 +308,87 @@ export default async function RaceDetailPage({
             {effectiveResult.fastestLap && (
               <div className="pt-2 border-t border-zinc-800/80 flex items-center justify-between text-xs font-mono text-racing-cyan">
                 <span>Fastest Lap Honor: <strong>{effectiveResult.fastestLap}</strong></span>
-                <span className="text-zinc-500 text-[11px]">+1 Bonus Championship Point</span>
+                <span className="text-zinc-500 text-[11px]">Fastest Race Lap</span>
               </div>
             )}
+
+            {raceResults.length > 0 && (
+              <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-carbon-950/60 mt-4">
+                <table className="w-full text-left font-mono text-xs">
+                  <thead className="bg-zinc-950 text-zinc-400 text-[11px] uppercase border-b border-zinc-800">
+                    <tr>
+                      <th scope="col" className="py-2 px-3">Pos</th>
+                      <th scope="col" className="py-2 px-3">Driver</th>
+                      <th scope="col" className="py-2 px-3 hidden sm:table-cell">Constructor</th>
+                      <th scope="col" className="py-2 px-3 text-center">Grid</th>
+                      <th scope="col" className="py-2 px-3 text-center hidden md:table-cell">Laps</th>
+                      <th scope="col" className="py-2 px-3">Time / Status</th>
+                      <th scope="col" className="py-2 px-3 text-right">Pts</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-800/60 text-zinc-300">
+                    {raceResults.map((r) => (
+                      <tr key={`${r.position}-${r.Driver.driverId}`} className="hover:bg-zinc-800/30">
+                        <td className="py-2 px-3 font-bold text-white">P{r.position}</td>
+                        <td className="py-2 px-3 font-semibold text-white">
+                          {r.Driver.givenName} {r.Driver.familyName}
+                        </td>
+                        <td className="py-2 px-3 text-zinc-400 hidden sm:table-cell">{r.Constructor.name}</td>
+                        <td className="py-2 px-3 text-center text-zinc-400">P{r.grid}</td>
+                        <td className="py-2 px-3 text-center text-zinc-400 hidden md:table-cell">{r.laps}</td>
+                        <td className="py-2 px-3 text-zinc-300">{r.Time?.time || r.status}</td>
+                        <td className="py-2 px-3 text-right font-bold text-amber-400">{r.points}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Official Qualifying Classification / Starting Grid */}
+        {qualifyingResults.length > 0 && (
+          <section aria-label="Qualifying Classification" className="p-6 rounded-2xl bg-carbon-900 border border-zinc-800 shadow-xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                <Trophy className="w-4 h-4 text-amber-400" />
+                <span>Official Qualifying Classification &amp; Starting Grid</span>
+              </h2>
+              <Badge variant="outline" className="text-[10px] font-mono text-amber-400 border-amber-500/40">
+                {qualifyingResults.length} DRIVERS CLASSIFIED
+              </Badge>
+            </div>
+            <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-carbon-950/60">
+              <table className="w-full text-left font-mono text-xs">
+                <thead className="bg-zinc-950 text-zinc-400 text-[11px] uppercase border-b border-zinc-800">
+                  <tr>
+                    <th scope="col" className="py-2 px-3">Pos</th>
+                    <th scope="col" className="py-2 px-3">Driver</th>
+                    <th scope="col" className="py-2 px-3 hidden sm:table-cell">Constructor</th>
+                    <th scope="col" className="py-2 px-3 text-right">Q1</th>
+                    <th scope="col" className="py-2 px-3 text-right hidden sm:table-cell">Q2</th>
+                    <th scope="col" className="py-2 px-3 text-right">Q3</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-800/60 text-zinc-300">
+                  {qualifyingResults.map((q) => (
+                    <tr key={`${q.position}-${q.Driver.driverId}`} className="hover:bg-zinc-800/30">
+                      <td className={`py-2 px-3 font-bold ${q.position === "1" ? "text-amber-400" : "text-white"}`}>
+                        P{q.position}
+                      </td>
+                      <td className="py-2 px-3 font-semibold text-white">
+                        {q.Driver.givenName} {q.Driver.familyName}
+                      </td>
+                      <td className="py-2 px-3 text-zinc-400 hidden sm:table-cell">{q.Constructor.name}</td>
+                      <td className="py-2 px-3 text-right text-zinc-400">{q.Q1 || "-"}</td>
+                      <td className="py-2 px-3 text-right text-zinc-400 hidden sm:table-cell">{q.Q2 || "-"}</td>
+                      <td className="py-2 px-3 text-right font-bold text-racing-cyan">{q.Q3 || q.Q2 || q.Q1 || "-"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
         )}
 
