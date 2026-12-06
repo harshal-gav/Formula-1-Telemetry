@@ -125,6 +125,27 @@ export default async function CircuitDetailPage({
     ],
   };
 
+  const circuitFaqs = [
+    {
+      question: `How long is ${c.circuitName} and how many turns does it have?`,
+      answer: `${c.circuitName} (${c.country}) measures ${c.lapDistanceMeters.toLocaleString()} meters per lap with ${c.turns} corners, ${c.drsZones} DRS zones, and ${c.totalLaps} Grand Prix race laps.`,
+    },
+    {
+      question: `What is the official lap record and top speed trap at ${c.circuitName}?`,
+      answer: `The lap record at ${c.circuitName} is ${c.lapRecord.time} by ${c.lapRecord.driver} (${c.lapRecord.year}), with terminal speed traps reaching ${c.topSpeedTrapKmH} km/h.`,
+    },
+  ];
+
+  const faqSchema = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: circuitFaqs.map((f) => ({
+      "@type": "Question",
+      name: f.question,
+      acceptedAnswer: { "@type": "Answer", text: f.answer },
+    })),
+  };
+
   return (
     <>
       <script
@@ -134,6 +155,10 @@ export default async function CircuitDetailPage({
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbsSchema) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
       />
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10 w-full max-w-full overflow-hidden">

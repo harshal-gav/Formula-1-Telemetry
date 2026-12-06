@@ -23,10 +23,28 @@ export const metadata: Metadata = {
   },
   description:
     "Compare Formula 1 car telemetry traces, speed traps, tyre degradation models, session replays, and predictive race outcomes across 23 Grand Prix.",
+  keywords: [
+    "Formula 1 telemetry",
+    "F1 telemetry",
+    "F1 live timing",
+    "F1 telemetry comparison",
+    "2026 F1 standings",
+    "2026 F1 race calendar",
+    "F1 tyre degradation",
+    "F1 driver comparison",
+    "Formula 1 speed traces",
+  ],
   authors: [{ name: "Formula 1 Telemetry Analytics Team" }],
   creator: "Formula 1 Telemetry",
+  publisher: "Formula 1 Telemetry",
+  verification: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+    ? { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION }
+    : undefined,
   alternates: {
     canonical: CANONICAL_URL,
+    types: {
+      "application/json": `${CANONICAL_URL}/api/feed/results`,
+    },
   },
   openGraph: {
     type: "website",
@@ -85,6 +103,11 @@ export default function RootLayout({
     url: CANONICAL_URL,
     logo: `${CANONICAL_URL}/icon.svg`,
     email: "formula1telemetry@gmail.com",
+    contactPoint: {
+      "@type": "ContactPoint",
+      email: "formula1telemetry@gmail.com",
+      contactType: "customer support",
+    },
     description:
       "Independent Formula 1 telemetry analytics platform delivering high-frequency speed traces, tyre degradation curves, and race strategy replays.",
     sameAs: [

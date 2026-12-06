@@ -97,6 +97,8 @@ export default async function RaceDetailPage({
   const isLive = weekendInfo.status === "live";
 
   const canonicalUrl = `${CANONICAL_BASE}/${gp.round}`;
+  const startIso = `${gp.date}T${gp.time || "14:00:00Z"}`;
+  const endIso = new Date(new Date(startIso).getTime() + 2 * 60 * 60 * 1000).toISOString();
 
   const sportsEventSchema = {
     "@context": "https://schema.org",
@@ -104,7 +106,16 @@ export default async function RaceDetailPage({
     "@id": `${canonicalUrl}/#event`,
     name: `2026 ${gp.name}`,
     description: gp.description,
-    startDate: `${gp.date}T${gp.time || "14:00:00Z"}`,
+    startDate: startIso,
+    endDate: endIso,
+    eventStatus: "https://schema.org/EventScheduled",
+    image: `${canonicalUrl}/opengraph-image`,
+    url: canonicalUrl,
+    organizer: {
+      "@type": "Organization",
+      name: "Formula 1 World Championship",
+      url: "https://www.formula1telemetry.com",
+    },
     location: {
       "@type": "Place",
       name: gp.circuitName,
@@ -121,6 +132,27 @@ export default async function RaceDetailPage({
         "@type": "SportsTeam",
         name: d.constructorName,
       },
+    })),
+  };
+
+  const raceFaqs = [
+    {
+      question: `When is the 2026 ${gp.name} and how many laps is the race?`,
+      answer: `The 2026 ${gp.name} takes place on ${gp.date} at ${gp.circuitName} (${gp.country}) over ${gp.totalLaps} race laps covering ${gp.lapDistanceMeters.toLocaleString()} meters per lap.`,
+    },
+    {
+      question: `What is the top speed trap and lap record at ${gp.circuitName}?`,
+      answer: `${gp.circuitName} reaches terminal speed traps around ${gp.topSpeedTrapKmH} km/h across ${gp.drsZones} DRS zones, with an official lap record of ${gp.lapRecord.time} set by ${gp.lapRecord.driver} (${gp.lapRecord.year}).`,
+    },
+  ];
+
+  const faqSchema = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: raceFaqs.map((f) => ({
+      "@type": "Question",
+      name: f.question,
+      acceptedAnswer: { "@type": "Answer", text: f.answer },
     })),
   };
 
@@ -158,6 +190,10 @@ export default async function RaceDetailPage({
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbsSchema) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
       />
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10 w-full max-w-full overflow-hidden">

@@ -123,7 +123,10 @@ export default async function DriversPage() {
           />
 
           <p className="text-xs sm:text-sm text-zinc-400 max-w-2xl">
-            Driver profiles, car racing numbers, constructor affiliations, and championship performance metrics for the active World Championship grid.
+            Driver profiles, car racing numbers, constructor affiliations, and championship performance metrics for the active World Championship grid.{" "}
+            <Link href="/teams" className="text-racing-cyan hover:underline">Explore 2026 Teams</Link>{" "}
+            •{" "}
+            <Link href="/compare" className="text-racing-cyan hover:underline">Compare Drivers Head-to-Head</Link>
           </p>
         </header>
 

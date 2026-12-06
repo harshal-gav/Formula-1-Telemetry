@@ -60,6 +60,16 @@ export function Footer() {
               </Link>
             </li>
             <li>
+              <Link href="/teams" className="hover:text-white transition-colors">
+                2026 Teams &amp; Constructors
+              </Link>
+            </li>
+            <li>
+              <Link href="/compare" className="hover:text-white transition-colors">
+                Driver Comparisons (H2H)
+              </Link>
+            </li>
+            <li>
               <Link href="/circuits" className="hover:text-white transition-colors flex items-center gap-1">
                 <MapPin className="w-3 h-3 text-racing-red" />
                 <span>Circuits & Tracks</span>
@@ -98,6 +108,16 @@ export function Footer() {
             <li>
               <Link href="/guides/tyre-degradation-models-explained" className="hover:text-white transition-colors">
                 Tyre Degradation Models
+              </Link>
+            </li>
+            <li>
+              <Link href="/guides/2026-f1-active-aerodynamics-telemetry" className="hover:text-white transition-colors">
+                2026 Active Aero &amp; MGU-K
+              </Link>
+            </li>
+            <li>
+              <Link href="/guides/how-to-read-f1-live-timing-tower" className="hover:text-white transition-colors">
+                Live Timing Tower Guide
               </Link>
             </li>
           </ul>

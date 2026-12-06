@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { BookOpen, ArrowRight, Activity, Layers, Zap, Timer } from "lucide-react";
+import { BookOpen, ArrowRight, Activity, Layers, Zap, Timer, Cpu, Compass, Tv, Gauge } from "lucide-react";
+import { ALL_GUIDES_LIST } from "@/lib/guides-meta";
 
 export const revalidate = 86400;
 
@@ -24,48 +25,21 @@ export const metadata: Metadata = {
   },
 };
 
-const GUIDES = [
-  {
-    slug: "how-to-read-f1-telemetry",
-    title: "How to Read an F1 Telemetry Trace: Beginner to Pro Guide",
-    description:
-      "Learn how to interpret speed traces, throttle application percentages, braking points, and gear shifts to spot where drivers gain lap time.",
-    readTime: "7 min read",
-    category: "Telemetry Analysis",
-    icon: Activity,
-    highlight: "Speed, Throttle, Brake & Gear Trace Interpretation",
-  },
-  {
-    slug: "undercut-vs-overcut-explained",
-    title: "Undercut vs Overcut in F1: Pit Strategy Mechanics Explained",
-    description:
-      "Understand the telemetry and delta mechanics behind undercuts and overcuts. When does fresh tyre out-lap pace defeat old tyre track position?",
-    readTime: "6 min read",
-    category: "Race Strategy",
-    icon: Timer,
-    highlight: "Pit Window Timing, Out-Lap Deltas & Tyre Temperature",
-  },
-  {
-    slug: "what-is-drs-in-f1-telemetry",
-    title: "What is DRS and How is it Shown in Telemetry Traces?",
-    description:
-      "Explore the engineering physics of the Drag Reduction System. Discover how DRS actuation appears on speed traces and acceleration slopes.",
-    readTime: "5 min read",
-    category: "Aerodynamics",
-    icon: Zap,
-    highlight: "Drag Reduction Coefficient & Speed Trap Deltas",
-  },
-  {
-    slug: "tyre-degradation-models-explained",
-    title: "How F1 Tyre Degradation Models Work: Thermal vs Mechanical Wear",
-    description:
-      "Deep dive into tyre degradation curves, the thermal cliff, compound crossover points, and stint pacing simulations used on the pitwall.",
-    readTime: "8 min read",
-    category: "Tyre Dynamics",
-    icon: Layers,
-    highlight: "Stint Decay Slopes, Thermal Blistering & Pit Windows",
-  },
-];
+const ICON_BY_CATEGORY: Record<string, typeof Activity> = {
+  "Telemetry Analysis": Activity,
+  "Race Strategy": Timer,
+  "Aerodynamics": Zap,
+  "Tyre Dynamics": Layers,
+  "2026 Regulations": Cpu,
+  "Timing Loops": Compass,
+  "Race Engineering": Tv,
+  "Vehicle Dynamics": Gauge,
+};
+
+const GUIDES = ALL_GUIDES_LIST.map((g) => ({
+  ...g,
+  icon: ICON_BY_CATEGORY[g.category] || Activity,
+}));
 
 export default function GuidesIndexPage() {
   const breadcrumbsSchema = {

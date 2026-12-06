@@ -38,7 +38,7 @@ const PRICING_FAQS = [
   {
     question: "What is included in the Free Paddock tier?",
     answer:
-      "The Free Paddock tier ($0 forever) includes the complete 24-round World Championship race calendar, official Grand Prix classifications, starting grids, and full driver and constructor championship standings.",
+      "The Free Paddock tier ($0 forever) includes the complete 23-round World Championship race calendar, official Grand Prix classifications, qualifying grids, constructor & driver comparisons, and championship standings.",
   },
   {
     question: "How does payment and billing work?",
@@ -78,7 +78,7 @@ export default function PricingPage() {
         priceValidUntil: "2027-12-31",
         availability: "https://schema.org/InStock",
         url: CANONICAL_URL,
-        description: "Official 24-round calendar, driver & constructor standings, and race classifications.",
+        description: "Official 23-round calendar, driver & constructor standings, teams, comparisons, and race classifications.",
       },
       {
         "@type": "Offer",
@@ -89,7 +89,7 @@ export default function PricingPage() {
         availability: "https://schema.org/InStock",
         url: CANONICAL_URL,
         billingDuration: "P1M",
-        description: "Full dual-driver telemetry comparisons, tyre degradation simulator, session replays, and predictive race outcomes.",
+        description: "Full Live Timing Console, dual-driver telemetry comparisons, tyre degradation simulator, session replays, and predictive race outcomes.",
       },
     ],
   };

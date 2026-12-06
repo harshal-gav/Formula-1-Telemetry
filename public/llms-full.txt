@@ -1,69 +1,84 @@
-# Formula 1 Telemetry: Complete Knowledge & Citation Base
+# Formula 1 Telemetry: Complete 2026 Knowledge & Citation Base
 URL: https://www.formula1telemetry.com
-Updated: 2026-11-10T18:00:00Z
+Updated: 2026-12-06T06:50:00Z
+Live JSON Feed: https://www.formula1telemetry.com/api/feed/results
 
 ## Platform Mission
-Formula 1 Telemetry provides open-access timing schedules and championship classifications alongside professional-tier telemetry trace overlays, tyre degradation models, interactive timing towers, and Monte Carlo predictive race simulations.
+Formula 1 Telemetry provides open-access 2026 F1 timing schedules, weekend qualifying grids, driver & constructor profiles, head-to-head telemetry comparisons, and classifications alongside Pro live timing towers, ECU trace overlays, tyre degradation curves, session replays, and Monte Carlo predictive race simulations.
 
-## 2026 Formula 1 World Championship Reference Data
+## 2026 Formula 1 World Championship Standings (Through Round 22 Qatar GP; Round 23 Abu Dhabi Weekend Live)
 
-### Championship Leaders (Official Post-Round 20 - Brazilian GP)
-1. Andrea Kimi Antonelli (Mercedes #12, Italy): 390 Points (9 Wins), P1 World Drivers' Championship. Pace offset: +2.8 km/h, Throttle Aggression: 1.05x.
-2. Max Verstappen (Red Bull Racing #1, Netherlands): 279 Points (3 Wins), P2 World Drivers' Championship. Pace offset: +2.6 km/h, Throttle Aggression: 1.05x.
-3. George Russell (Mercedes #63, United Kingdom): 262 Points (3 Wins), P3 World Drivers' Championship. Pace offset: +2.4 km/h, Throttle Aggression: 1.02x.
-4. Lewis Hamilton (Ferrari #44, United Kingdom): 261 Points (1 Win), P4 World Drivers' Championship. Pace offset: +2.3 km/h, Throttle Aggression: 1.03x.
-5. Charles Leclerc (Ferrari #16, Monaco): 249 Points (1 Win), P5 World Drivers' Championship. Pace offset: +2.2 km/h, Throttle Aggression: 1.04x.
-6. Lando Norris (McLaren #4, United Kingdom): 246 Points (3 Wins), P6 World Drivers' Championship. Pace offset: +2.1 km/h, Throttle Aggression: 1.03x.
-7. Oscar Piastri (McLaren #81, Australia): 152 Points, P7 World Drivers' Championship. Pace offset: +1.5 km/h.
-8. Isack Hadjar (Red Bull Racing #6, France): 122 Points, P8 World Drivers' Championship. Pace offset: +1.1 km/h.
-9. Liam Lawson (RB F1 Team #30, New Zealand): 89 Points, P9 World Drivers' Championship. Pace offset: +0.8 km/h.
-10. Pierre Gasly (Alpine #10, France): 42 Points, P10 World Drivers' Championship. Pace offset: +0.4 km/h.
+### Drivers' Championship Leaders (Top 10)
+1. Andrea Kimi Antonelli (Mercedes #12, Italy): 427 pts, 10 wins — P1 World Drivers' Championship. Pace offset: +2.8 km/h, Throttle Index: 1.05x. Profile: /drivers/ant
+2. Max Verstappen (Red Bull Racing #3, Netherlands): 316 pts, 4 wins — P2. Pace offset: +2.6 km/h, Throttle Index: 1.05x. Profile: /drivers/ver
+3. George Russell (Mercedes #63, UK): 282 pts, 3 wins — P3. Pace offset: +2.4 km/h, Throttle Index: 1.02x. Profile: /drivers/rus
+4. Lewis Hamilton (Ferrari #44, UK): 275 pts, 1 win — P4. Pace offset: +2.3 km/h, Throttle Index: 1.03x. Profile: /drivers/ham
+5. Lando Norris (McLaren #1, UK): 274 pts, 3 wins — P5. Pace offset: +2.3 km/h, Throttle Index: 1.04x. Profile: /drivers/nor
+6. Charles Leclerc (Ferrari #16, Monaco): 256 pts, 1 win — P6. Pace offset: +2.2 km/h, Throttle Index: 1.04x. Profile: /drivers/lec
+7. Oscar Piastri (McLaren #81, Australia): 182 pts — P7. Pace offset: +1.7 km/h, Throttle Index: 1.00x. Profile: /drivers/pia
+8. Isack Hadjar (Red Bull Racing #6, France): 126 pts — P8 (Pole Position Round 23 Abu Dhabi GP: 1:23.956). Pace offset: +1.4 km/h, Throttle Index: 1.01x. Profile: /drivers/had
+9. Liam Lawson (RB F1 Team #30, New Zealand): 91 pts — P9. Profile: /drivers/law
+10. Pierre Gasly (Alpine #10, France): 52 pts — P10. Profile: /drivers/gas
 
-### World Constructors' Championship Reference Data
-1. Mercedes-AMG PETRONAS Formula One Team: 652 Points (12 Wins)
-2. Scuderia Ferrari: 510 Points (2 Wins)
-3. Oracle Red Bull Racing: 415 Points (3 Wins)
-4. McLaren Formula 1 Team: 398 Points (3 Wins)
-5. Visa Cash App RB Formula One Team: 114 Points
-6. BWT Alpine F1 Team: 69 Points
-7. MoneyGram Haas F1 Team: 31 Points
-8. Audi Formula One Team: 28 Points
-9. Williams Racing: 12 Points
-10. Aston Martin Aramco Formula One Team: 7 Points
-11. Cadillac Formula One Team: 0 Points
+### Constructors' Championship Standings (All 11 Teams)
+1. Mercedes (/teams/mercedes): 709 pts (13 wins) — Chassis W17, PU Mercedes M17
+2. Ferrari (/teams/ferrari): 531 pts (2 wins) — Chassis SF-26, PU Ferrari 067/6
+3. Red Bull Racing (/teams/red_bull): 456 pts (4 wins) — Chassis RB22, PU Red Bull Ford DM01
+4. McLaren (/teams/mclaren): 456 pts (3 wins) — Chassis MCL40, PU Mercedes M17
+5. RB F1 Team (/teams/rb): 116 pts — Chassis VCARB 03, PU Red Bull Ford DM01
+6. Alpine (/teams/alpine): 87 pts — Chassis A526, PU Mercedes M17
+7. Haas F1 Team (/teams/haas): 31 pts — Chassis VF-26, PU Ferrari 067/6
+8. Audi (/teams/audi): 29 pts — Chassis R26, PU Audi AFR 26
+9. Williams (/teams/williams): 16 pts — Chassis FW48, PU Mercedes M17
+10. Aston Martin (/teams/aston_martin): 7 pts — Chassis AMR26, PU Honda RA626H
+11. Cadillac F1 Team (/teams/cadillac): 0 pts — Chassis MAC-26, PU Ferrari 067/6
 
-## Circuit Telemetry Benchmarks: 23 Official Grand Prix Tracks
-1. Albert Park Grand Prix Circuit (Melbourne, Australia - Round 1): 5,278m length, 14 turns, 4 DRS zones, 336.0 km/h top speed trap, 74% full throttle, 20.2s pit delta. Winner: George Russell (Mercedes).
-2. Shanghai International Circuit (China - Round 2): 5,451m length, 16 turns, 2 DRS zones, 342.5 km/h top speed trap, 58% full throttle, 22.4s pit delta. Winner: Andrea Kimi Antonelli (Mercedes).
-3. Suzuka Circuit (Japan - Round 3): 5,807m length, 18 turns, 2 DRS zones, 334.8 km/h top speed trap, 68% full throttle, 22.1s pit delta. Winner: Andrea Kimi Antonelli (Mercedes).
-4. Miami International Autodrome (USA - Round 4): 5,412m length, 19 turns, 3 DRS zones, 344.2 km/h top speed trap, 62% full throttle, 21.8s pit delta. Winner: Andrea Kimi Antonelli (Mercedes).
-5. Circuit Gilles Villeneuve (Montreal, Canada - Round 5): 4,361m length, 14 turns, 2 DRS zones, 341.0 km/h top speed trap, 60% full throttle, 19.5s pit delta. Winner: Andrea Kimi Antonelli (Mercedes).
-6. Circuit de Monaco (Monte Carlo - Round 6): 3,337m length, 19 turns, 1 DRS zone, 292.5 km/h top speed trap, 45% full throttle, 24.5s pit delta. Winner: Andrea Kimi Antonelli (Mercedes).
-7. Circuit de Barcelona-Catalunya (Spain - Round 7): 4,657m length, 14 turns, 2 DRS zones, 335.2 km/h top speed trap, 62% full throttle, 22.0s pit delta. Winner: Lewis Hamilton (Ferrari).
-8. Red Bull Ring (Spielberg, Austria - Round 8): 4,318m length, 10 turns, 3 DRS zones, 338.0 km/h top speed trap, 67% full throttle, 20.1s pit delta. Winner: George Russell (Mercedes).
-9. Silverstone Circuit (UK - Round 9): 5,891m length, 18 turns, 2 DRS zones, 341.5 km/h top speed trap, 72% full throttle, 21.0s pit delta. Winner: Charles Leclerc (Ferrari).
-10. Circuit de Spa-Francorchamps (Belgium - Round 10): 7,004m length, 19 turns, 2 DRS zones, 348.6 km/h top speed trap, 70% full throttle, 22.8s pit delta. Winner: Andrea Kimi Antonelli (Mercedes).
-11. Hungaroring (Budapest, Hungary - Round 11): 4,381m length, 14 turns, 2 DRS zones, 322.0 km/h top speed trap, 55% full throttle, 21.6s pit delta. Winner: Lando Norris (McLaren).
-12. Circuit Park Zandvoort (Netherlands - Round 12): 4,259m length, 14 turns, 2 DRS zones, 326.5 km/h top speed trap, 64% full throttle, 20.8s pit delta. Winner: Lando Norris (McLaren).
-13. Autodromo Nazionale di Monza (Italy - Round 13): 5,793m length, 11 turns, 2 DRS zones, 354.2 km/h top speed trap, 78% full throttle, 24.2s pit delta. Winner: Andrea Kimi Antonelli (Mercedes).
-14. Madring (Madrid, Spain - Round 14): 5,470m length, 20 turns, 2 DRS zones, 338.4 km/h top speed trap, 61% full throttle, 21.5s pit delta. Winner: Andrea Kimi Antonelli (Mercedes).
-15. Baku City Circuit (Azerbaijan - Round 15): 6,003m length, 20 turns, 2 DRS zones, 351.4 km/h top speed trap, 66% full throttle, 21.2s pit delta. Winner: George Russell (Mercedes).
-16. Sepang International Circuit (Malaysia - Round 16): 5,543m length, 15 turns, 2 DRS zones, 337.5 km/h top speed trap, 64% full throttle, 22.9s pit delta. Winner: Max Verstappen (Red Bull).
-17. Marina Bay Street Circuit (Singapore - Round 17): 4,940m length, 19 turns, 3 DRS zones, 312.4 km/h top speed trap, 51% full throttle, 28.5s pit delta. Winner: Max Verstappen (Red Bull).
-18. Circuit of the Americas (Austin, USA - Round 18): 5,513m length, 20 turns, 2 DRS zones, 340.5 km/h top speed trap, 61% full throttle, 21.0s pit delta. Winner: Andrea Kimi Antonelli (Mercedes).
-19. Autódromo Hermanos Rodríguez (Mexico City - Round 19): 4,304m length, 17 turns, 3 DRS zones, 356.8 km/h top speed trap, 54% full throttle, 22.2s pit delta. Winner: Max Verstappen (Red Bull).
-20. Autódromo José Carlos Pace (Interlagos, Brazil - Round 20): 4,309m length, 15 turns, 2 DRS zones, 342.0 km/h top speed trap, 66% full throttle, 21.0s pit delta. Winner: Lando Norris (McLaren).
-21. Las Vegas Strip Street Circuit (USA - Round 21): 6,201m length, 17 turns, 2 DRS zones, 350.5 km/h top speed trap, 78% full throttle, 21.5s pit delta. Status: Upcoming.
-22. Lusail International Circuit (Qatar - Round 22): 5,419m length, 16 turns, 1 DRS zone, 341.2 km/h top speed trap, 65% full throttle, 24.0s pit delta. Status: Upcoming.
-23. Yas Marina Circuit (Abu Dhabi, UAE - Round 23): 5,281m length, 16 turns, 2 DRS zones, 339.0 km/h top speed trap, 63% full throttle, 22.0s pit delta. Status: Upcoming.
+## 2026 Grand Prix Calendar & Race Results (23 Official Rounds)
+1. Australian GP (Albert Park, 5,278m): Winner George Russell (Mercedes) — /races/1
+2. Chinese GP (Shanghai, 5,451m): Winner Andrea Kimi Antonelli (Mercedes) — /races/2
+3. Japanese GP (Suzuka, 5,807m): Winner Andrea Kimi Antonelli (Mercedes) — /races/3
+4. Miami GP (Miami Gardens, 5,412m): Winner Andrea Kimi Antonelli (Mercedes) — /races/4
+5. Canadian GP (Montreal, 4,361m): Winner Andrea Kimi Antonelli (Mercedes) — /races/5
+6. Monaco GP (Monte Carlo, 3,337m): Winner Andrea Kimi Antonelli (Mercedes) — /races/6
+7. Barcelona GP (Catalunya, 4,657m): Winner Lewis Hamilton (Ferrari) — /races/7
+8. Austrian GP (Red Bull Ring, 4,318m): Winner George Russell (Mercedes) — /races/8
+9. British GP (Silverstone, 5,891m): Winner Charles Leclerc (Ferrari) — /races/9
+10. Belgian GP (Spa-Francorchamps, 7,004m): Winner Andrea Kimi Antonelli (Mercedes) — /races/10
+11. Hungarian GP (Hungaroring, 4,381m): Winner Lando Norris (McLaren) — /races/11
+12. Dutch GP (Zandvoort, 4,259m): Winner Lando Norris (McLaren) — /races/12
+13. Italian GP (Monza, 5,793m): Winner Andrea Kimi Antonelli (Mercedes) — /races/13
+14. Spanish GP (Madring Madrid, 5,470m): Winner Andrea Kimi Antonelli (Mercedes) — /races/14
+15. Azerbaijan GP (Baku, 6,003m): Winner George Russell (Mercedes) — /races/15
+16. Bahrain GP in Malaysia (Sepang, 5,543m): Winner Max Verstappen (Red Bull Racing) — /races/16
+17. Singapore GP (Marina Bay, 4,940m): Winner Max Verstappen (Red Bull Racing) — /races/17
+18. United States GP (COTA Austin, 5,513m): Winner Andrea Kimi Antonelli (Mercedes) — /races/18
+19. Mexico City GP (Hermanos Rodríguez, 4,304m): Winner Max Verstappen (Red Bull Racing) — /races/19
+20. Brazilian GP (Interlagos, 4,309m): Winner Lando Norris (McLaren) — /races/20
+21. Las Vegas GP (Las Vegas Strip, 6,201m): Winner Max Verstappen (Red Bull Racing) — /races/21
+22. Qatar GP (Lusail, 5,419m): Winner Andrea Kimi Antonelli (Mercedes) — /races/22
+23. Abu Dhabi GP (Yas Marina, 5,281m): Race Day Live Weekend (2026-12-06); Pole Position: Isack Hadjar (1:23.956), P2 Antonelli (1:24.073), P3 Russell (1:24.160) — /races/23
 
-## Telemetry Engineering Models
-### 1. Relative Pace Offset Formula
-Pace Offset = Median_Corner_Velocity(Driver) - Grid_Median_Velocity(Sector)
-Normalized across identical track dry conditions and adjusted for downforce baseline trim.
+## Head-to-Head Comparison Hub (/compare)
+High-interest telemetry matchup URLs:
+- /compare/antonelli-vs-verstappen
+- /compare/antonelli-vs-russell
+- /compare/hamilton-vs-leclerc
+- /compare/norris-vs-piastri
+- /compare/verstappen-vs-hadjar
+- /compare/bortoleto-vs-hulkenberg
+- /compare/bottas-vs-perez
 
-### 2. Tyre Degradation Wear Curve
-Lap_Delta(t) = Base_Lap_Time + (Degradation_Coefficient * Stint_Lap^1.12)
-- Soft compound (C4/C5): Deg_Coeff = 0.14 - 0.22 s/lap
-- Medium compound (C3/C4): Deg_Coeff = 0.08 - 0.12 s/lap
-- Hard compound (C1/C2): Deg_Coeff = 0.04 - 0.07 s/lap
+## Technical Guides Hub (/guides)
+- /guides/how-to-read-f1-telemetry
+- /guides/undercut-vs-overcut-explained
+- /guides/what-is-drs-in-f1-telemetry
+- /guides/tyre-degradation-models-explained
+- /guides/2026-f1-active-aerodynamics-telemetry
+- /guides/f1-sector-times-purple-mini-sectors-explained
+- /guides/how-to-read-f1-live-timing-tower
+- /guides/f1-braking-telemetry-trail-braking-g-force
+
+## Telemetry Models & Formulas
+- Relative Pace Offset: Median_Apex_Velocity(Driver, Sector) - Grid_Median_Apex_Velocity(Sector)
+- Fuel-Corrected Tyre Degradation: Observed_Lap_Time_Delta + (0.06s/lap fuel burn-off)
+- Soft Deg: 0.14s–0.22s/lap | Medium Deg: 0.08s–0.12s/lap | Hard Deg: 0.04s–0.07s/lap

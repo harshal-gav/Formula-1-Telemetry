@@ -1,0 +1,147 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent } from "@/components/ui/card";
+import { GitCompare, ChevronRight, Activity } from "lucide-react";
+import { QuickAnswer } from "@/components/ui/quick-answer";
+import { FAQAccordion } from "@/components/ui/faq-accordion";
+import { ProMarketingCard } from "@/components/pro/pro-marketing-card";
+import { COMPARE_PAIRS, resolveDriverByToken } from "@/lib/compare-pairs";
+import { getLiveStandingsSnapshot } from "@/lib/api/f1-live-server";
+
+export const revalidate = 300; // ISR 5 mins
+
+const CANONICAL_URL = "https://www.formula1telemetry.com/compare";
+
+export const metadata: Metadata = {
+  title: "Compare F1 Drivers Telemetry & 2026 Stats Head-to-Head | F1 Telemetry",
+  description:
+    "Side-by-side 2026 Formula 1 driver telemetry comparisons: Antonelli vs Verstappen, Hamilton vs Leclerc, Norris vs Piastri, pace deltas, wins, and throttle indexes.",
+  alternates: { canonical: CANONICAL_URL },
+  openGraph: {
+    title: "Compare F1 Drivers Telemetry & 2026 Stats Head-to-Head",
+    description:
+      "Head-to-head 2026 championship pace offsets, points gaps, and teammate telemetry comparisons across the entire Formula 1 grid.",
+    url: CANONICAL_URL,
+    type: "website",
+  },
+};
+
+export default async function CompareIndexPage() {
+  const { drivers } = await getLiveStandingsSnapshot();
+
+  const resolvedPairs = COMPARE_PAIRS.map((pair) => ({
+    ...pair,
+    d1: resolveDriverByToken(pair.driver1Id, drivers),
+    d2: resolveDriverByToken(pair.driver2Id, drivers),
+  })).filter((p) => p.d1 && p.d2);
+
+  const faqs = [
+    {
+      question: "How does driver telemetry comparison work in F1?",
+      answer:
+        "Driver telemetry comparisons overlay speed curves, throttle aggression, braking pressure, and sector deltas between two cars to isolate where lap time is gained through corner entry, apex rotation, or straight-line efficiency.",
+    },
+    {
+      question: "Why compare F1 teammates directly?",
+      answer:
+        "Comparing teammates (such as Antonelli vs Russell or Hamilton vs Leclerc) removes major chassis and power unit differences, exposing pure driver braking modulation and corner-exit traction.",
+    },
+  ];
+
+  const breadcrumbsSchema = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Home", item: "https://www.formula1telemetry.com" },
+      { "@type": "ListItem", position: 2, name: "Driver Comparisons", item: CANONICAL_URL },
+    ],
+  };
+
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbsSchema) }} />
+
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
+        <nav aria-label="Breadcrumb" className="text-xs font-mono text-zinc-500 flex items-center gap-2">
+          <Link href="/" className="hover:text-zinc-300">Home</Link>
+          <span>/</span>
+          <span className="text-zinc-200">Compare Drivers</span>
+        </nav>
+
+        <header className="space-y-3">
+          <div className="flex items-center gap-2">
+            <Badge variant="racing" className="text-xs">HEAD-TO-HEAD ANALYTICS</Badge>
+            <span className="text-xs font-mono text-zinc-500">2026 TELEMETRY MATCHUPS</span>
+          </div>
+          <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight uppercase flex items-center gap-3">
+            <GitCompare className="w-8 h-8 sm:w-10 h-10 text-racing-red" />
+            <span>F1 Driver Telemetry Matchups</span>
+          </h1>
+          <QuickAnswer
+            question="Which F1 driver matchups have the tightest telemetry deltas in 2026?"
+            answer="The closest 2026 telemetry battles pit Mercedes leader Andrea Kimi Antonelli against Max Verstappen for the title, alongside intense intra-team rivalries including Hamilton vs Leclerc at Ferrari, Norris vs Piastri at McLaren, and Verstappen vs Hadjar at Red Bull."
+          />
+        </header>
+
+        <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+          {resolvedPairs.map((item) => {
+            const d1 = item.d1!;
+            const d2 = item.d2!;
+            return (
+              <Link key={item.slug} href={`/compare/${item.slug}`}>
+                <Card className="hover:border-zinc-700 transition-all hover:-translate-y-1 bg-carbon-900/90 group h-full">
+                  <CardContent className="p-5 flex flex-col justify-between h-full space-y-4">
+                    <div className="flex items-center justify-between">
+                      <Badge
+                        variant={item.category === "Title Rivalry" ? "racing" : "secondary"}
+                        className="text-[10px] font-mono"
+                      >
+                        {item.category.toUpperCase()}
+                      </Badge>
+                      <ChevronRight className="w-4 h-4 text-zinc-600 group-hover:text-white" />
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between text-base font-black text-white">
+                        <span className="flex items-center gap-1.5">
+                          <span className="w-1.5 h-4 rounded-full" style={{ backgroundColor: d1.teamColor }} />
+                          <span>{d1.code} #{d1.number}</span>
+                        </span>
+                        <span className="text-xs font-mono text-zinc-500">VS</span>
+                        <span className="flex items-center gap-1.5">
+                          <span>{d2.code} #{d2.number}</span>
+                          <span className="w-1.5 h-4 rounded-full" style={{ backgroundColor: d2.teamColor }} />
+                        </span>
+                      </div>
+                      <h2 className="text-sm font-bold text-zinc-200 group-hover:text-racing-red transition-colors">
+                        {d1.name} vs {d2.name}
+                      </h2>
+                      <p className="text-xs text-zinc-400">{item.headline}</p>
+                    </div>
+
+                    <div className="pt-3 border-t border-zinc-800/80 flex items-center justify-between text-xs font-mono text-zinc-400">
+                      <span>{d1.seasonPoints} vs {d2.seasonPoints} pts</span>
+                      <span className="text-racing-cyan flex items-center gap-1">
+                        <Activity className="w-3.5 h-3.5" />
+                        Compare Delta
+                      </span>
+                    </div>
+                  </CardContent>
+                </Card>
+              </Link>
+            );
+          })}
+        </section>
+
+        <ProMarketingCard
+          title="Unlock Full OpenF1 Lap-by-Lap Trace Overlays"
+          subtitle="Compare speed, throttle, brake, gear, and corner delta between any two drivers from any 2026 Grand Prix session."
+          contextTag="DUAL-DRIVER TELEMETRY"
+        />
+
+        <FAQAccordion items={faqs} title="F1 Head-to-Head Comparison FAQ" />
+      </div>
+    </>
+  );
+}

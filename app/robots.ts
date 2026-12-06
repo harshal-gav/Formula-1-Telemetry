@@ -7,8 +7,17 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: "*",
-        allow: "/",
-        disallow: ["/api/", "/account", "/login", "/signup"],
+        allow: ["/", "/api/feed/results", "/llms.txt", "/llms-full.txt"],
+        disallow: [
+          "/api/dodo/",
+          "/api/telemetry/",
+          "/api/f1/",
+          "/account",
+          "/dashboard",
+          "/login",
+          "/signup",
+          "/pro/",
+        ],
       },
       {
         userAgent: [
@@ -21,10 +30,20 @@ export default function robots(): MetadataRoute.Robots {
           "Google-Extended",
           "Applebot-Extended",
         ],
-        allow: "/",
-        disallow: ["/api/"],
+        allow: ["/", "/api/feed/results", "/llms.txt", "/llms-full.txt"],
+        disallow: [
+          "/api/dodo/",
+          "/api/telemetry/",
+          "/api/f1/",
+          "/account",
+          "/dashboard",
+          "/login",
+          "/signup",
+          "/pro/",
+        ],
       },
     ],
     sitemap: `${CANONICAL_BASE_URL}/sitemap.xml`,
+    host: CANONICAL_BASE_URL,
   };
 }

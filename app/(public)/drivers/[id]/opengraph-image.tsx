@@ -15,15 +15,25 @@ export default async function Image({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const norm = decodeURIComponent(id).toLowerCase().trim();
-  const driver = PRO_DRIVERS.find(
-    (d) =>
-      d.id.toLowerCase() === norm ||
-      d.code.toLowerCase() === norm ||
-      d.name.toLowerCase().replace(/[^a-z0-9]+/g, "_") === norm ||
-      d.name.toLowerCase().replace(/[^a-z0-9]+/g, "-") === norm ||
-      d.name.toLowerCase().split(" ").pop()?.toLowerCase() === norm
-  ) || PRO_DRIVERS[0];
+  const norm = decodeURIComponent(id)
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+  const driver =
+    PRO_DRIVERS.find((d) => {
+      const cleanName = d.name
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase();
+      return (
+        d.id.toLowerCase() === norm ||
+        d.code.toLowerCase() === norm ||
+        cleanName.replace(/[^a-z0-9]+/g, "_") === norm ||
+        cleanName.replace(/[^a-z0-9]+/g, "-") === norm ||
+        cleanName.split(" ").pop() === norm
+      );
+    }) || PRO_DRIVERS[0];
 
   return new ImageResponse(
     (

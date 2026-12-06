@@ -438,6 +438,193 @@ const GUIDES_DATA: Record<string, GuideContent> = {
       </div>
     ),
   },
+  "2026-f1-active-aerodynamics-telemetry": {
+    slug: "2026-f1-active-aerodynamics-telemetry",
+    title: "2026 F1 Active Aerodynamics (X-Mode/Z-Mode) & MGU-K Telemetry Explained",
+    metaTitle: "2026 F1 Active Aero & MGU-K Telemetry Explained",
+    description:
+      "Understand 2026 Formula 1 active aerodynamics, X-Mode low drag vs Z-Mode high downforce, 350kW MGU-K electrical deployment, and telemetry speed curve signatures.",
+    category: "2026 Regulations",
+    readTime: "8 min read",
+    datePublished: "2026-04-02T00:00:00Z",
+    dateModified: "2026-12-06T12:00:00Z",
+    author: {
+      name: "Elena Rostova",
+      role: "Senior Data Architect & Aerodynamics Specialist",
+      credentials: "MSc Computational Fluid Dynamics & F1 aero analyst.",
+    },
+    reviewer: {
+      name: "Marcus Vance",
+      role: "Lead Motorsport Telemetry Engineer",
+    },
+    directAnswer:
+      "Under the 2026 Formula 1 regulations, cars combine a 50/50 split between internal combustion power and a 350kW MGU-K electric motor with movable front and rear wings switching between high-downforce cornering trim (Z-Mode) and low-drag straight-line trim (X-Mode). In telemetry, energy harvesting and deployment appear as subtle mid-straight acceleration inflections.",
+    faqs: [
+      {
+        question: "What is X-Mode vs Z-Mode in 2026 Formula 1 aerodynamics?",
+        answer:
+          "Z-Mode sets front and rear wing elements to higher angles for maximum cornering downforce, while X-Mode trims both wings flat on designated straights to slash aerodynamic drag and conserve hybrid battery energy.",
+      },
+      {
+        question: "How does the 350kW 2026 MGU-K affect straight-line speed traces?",
+        answer:
+          "At roughly 290-330 km/h, teams taper MGU-K electrical deployment to prevent running dry before braking zones, creating a characteristic inflection in the top-speed acceleration curve compared with Manual Override attack laps.",
+      },
+    ],
+    contentHtml: (
+      <div className="space-y-8 text-zinc-300 leading-relaxed text-sm">
+        <section className="space-y-3">
+          <h2 className="text-xl sm:text-2xl font-bold text-white">
+            Active Aerodynamics &amp; 50/50 Hybrid Energy in 2026
+          </h2>
+          <p>
+            The 2026 technical rulebook transformed Formula 1 car behavior on telemetry traces. Without MGU-H recovery and with MGU-K electrical output tripled to 350kW, drivers harvest heavily under braking and balance electrical deployment across long full-throttle corridors like Baku, Monza, and Lusail.
+          </p>
+          <p>
+            Simultaneously, movable front and rear aero planes allow every car to cut straight-line drag dynamically without waiting for a 1-second DRS trigger, while trailing cars within one second unlock Manual Override Mode for extra top-end MGU-K boost past 290 km/h.
+          </p>
+        </section>
+      </div>
+    ),
+  },
+  "f1-sector-times-purple-mini-sectors-explained": {
+    slug: "f1-sector-times-purple-mini-sectors-explained",
+    title: "F1 Sector Times, Purple Sectors & 24 Mini-Sectors Explained",
+    metaTitle: "F1 Purple Sectors & 24 Mini-Sectors Explained | Guide",
+    description:
+      "Learn how Formula 1 timing loops divide every track into 3 main sectors and 24 micro-sectors using Purple, Green, Yellow, and Pit indicators.",
+    category: "Timing Loops",
+    readTime: "6 min read",
+    datePublished: "2026-05-10T00:00:00Z",
+    dateModified: "2026-12-06T12:00:00Z",
+    author: {
+      name: "Marcus Vance",
+      role: "Lead Motorsport Telemetry Engineer",
+      credentials: "Former Formula 3 data engineer and vehicle dynamics analyst.",
+    },
+    reviewer: {
+      name: "Elena Rostova",
+      role: "Aerodynamics & Performance Specialist",
+    },
+    directAnswer:
+      "Every Formula 1 circuit is divided into 3 timing sectors and roughly 24 high-frequency mini-sectors tracked via FIA trackside timing loops. Purple denotes the fastest time overall across the field, Green denotes a driver's personal best improvement, and Yellow indicates a segment slower than their personal benchmark.",
+    faqs: [
+      {
+        question: "What does a purple sector mean in F1?",
+        answer:
+          "A purple sector (or purple mini-sector) indicates the fastest elapsed time recorded by any driver in that segment during the current session.",
+      },
+      {
+        question: "What is a theoretical best lap in F1 telemetry?",
+        answer:
+          "Theoretical best lap sums a driver's fastest individual Sector 1, Sector 2, and Sector 3 across the session—showing potential pace even if traffic or errors compromised a single lap.",
+      },
+    ],
+    contentHtml: (
+      <div className="space-y-8 text-zinc-300 leading-relaxed text-sm">
+        <section className="space-y-3">
+          <h2 className="text-xl sm:text-2xl font-bold text-white">
+            Decoding Micro-Sector Colors on Pitwall Timing Towers
+          </h2>
+          <p>
+            Broadcast graphics only show 3 coarse sectors (~25–35 seconds each), whereas pitwall live timing towers display 24 mini-sectors (8 per sector). Analyzing mini-sector colors pinpoints whether a car gains time under braking into heavy hairpins (e.g., purple in Segment 2) or on straight-line aero efficiency at the speed trap (purple in Segment 7).
+          </p>
+        </section>
+      </div>
+    ),
+  },
+  "how-to-read-f1-live-timing-tower": {
+    slug: "how-to-read-f1-live-timing-tower",
+    title: "How to Read an F1 Live Timing Tower: Intervals, Pit Windows & Flags",
+    metaTitle: "How to Read an F1 Live Timing Tower | Pitwall Guide",
+    description:
+      "Understand every column on an F1 live timing screen: gap to leader vs car interval, tyre age, undercut windows, race control messages, and track maps.",
+    category: "Race Engineering",
+    readTime: "7 min read",
+    datePublished: "2026-06-18T00:00:00Z",
+    dateModified: "2026-12-06T12:00:00Z",
+    author: {
+      name: "David Chen",
+      role: "Full-Stack Motorsport Systems Engineer",
+      credentials: "Live timing stream architecture & telemetry visualization specialist.",
+    },
+    reviewer: {
+      name: "Marcus Vance",
+      role: "Lead Motorsport Telemetry Engineer",
+    },
+    directAnswer:
+      "An F1 live timing tower tracks real-time car order by comparing Gap to Leader (total time behind P1) against Interval (direct time behind the car immediately ahead). Combining intervals with tyre compound age and pit lane transit loss (~20-25 seconds) tells strategists exactly where a car will rejoin after a pit stop.",
+    faqs: [
+      {
+        question: "What is the difference between Gap and Interval in F1 live timing?",
+        answer:
+          "Gap measures time behind the race leader (P1), while Interval measures the time separation directly between a car and the car immediately one position ahead of it.",
+      },
+      {
+        question: "Why does tyre age matter on a live timing tower?",
+        answer:
+          "Tyre age counts laps completed on the active set; older compounds degrade faster, helping rival engineers spot vulnerable opponents ripe for an undercut.",
+      },
+    ],
+    contentHtml: (
+      <div className="space-y-8 text-zinc-300 leading-relaxed text-sm">
+        <section className="space-y-3">
+          <h2 className="text-xl sm:text-2xl font-bold text-white">
+            Pit Window Math: Timing Stops Without Traffic
+          </h2>
+          <p>
+            Every track imposes a fixed pit lane loss delta (ranging from 19.5s in Montreal to 28.5s in Singapore). Race strategists scan the Timing Tower&apos;s Gap column to locate an unobstructed 22-second window down the order—ensuring their driver exits the pit lane in clean air rather than stuck behind a DRS train.
+          </p>
+        </section>
+      </div>
+    ),
+  },
+  "f1-braking-telemetry-trail-braking-g-force": {
+    slug: "f1-braking-telemetry-trail-braking-g-force",
+    title: "F1 Braking Telemetry: Trail Braking, 5G Deceleration & Apex Speed",
+    metaTitle: "F1 Braking Telemetry & Trail Braking Explained | Guide",
+    description:
+      "Deep dive into Formula 1 braking telemetry: 5G+ peak deceleration, front-rear brake migration, progressive trail-braking release, and corner minimum speed.",
+    category: "Vehicle Dynamics",
+    readTime: "7 min read",
+    datePublished: "2026-07-12T00:00:00Z",
+    dateModified: "2026-12-06T12:00:00Z",
+    author: {
+      name: "Marcus Vance",
+      role: "Lead Motorsport Telemetry Engineer",
+      credentials: "Former Formula 3 data engineer and vehicle dynamics analyst.",
+    },
+    reviewer: {
+      name: "Elena Rostova",
+      role: "Aerodynamics & Performance Specialist",
+    },
+    directAnswer:
+      "Formula 1 drivers generate up to 5.5G of longitudinal deceleration by spiking brake pressure nearly instantaneously from 0% to 100% while aerodynamic downforce is highest, then progressively bleeding pressure off (trail braking) as speed drops so the front tyres retain lateral turning grip into the apex.",
+    faqs: [
+      {
+        question: "Why do F1 drivers spike the brake pedal immediately and bleed off pressure?",
+        answer:
+          "At 330 km/h, aerodynamic downforce pins the tyres into the asphalt, allowing huge initial brake force without locking. As the car slows, downforce drops, so drivers release brake pressure smoothly to avoid front lockups.",
+      },
+      {
+        question: "What does trail braking look like on a telemetry chart?",
+        answer:
+          "Trail braking shows as a smooth downward diagonal ramp on the Brake channel lasting several dozen meters into the corner turn-in phase instead of an abrupt vertical drop to 0%.",
+      },
+    ],
+    contentHtml: (
+      <div className="space-y-8 text-zinc-300 leading-relaxed text-sm">
+        <section className="space-y-3">
+          <h2 className="text-xl sm:text-2xl font-bold text-white">
+            V-Shape vs U-Shape Corners on Brake &amp; Speed Traces
+          </h2>
+          <p>
+            Elite drivers distinguish slow hairpins (requiring a deep V-shaped braking trace prioritizing early straight-wheel rotation and early throttle exit) from flowing sweepers (U-shaped minimum speed curves prioritizing momentum conservation and delicate front-axle loading). Comparing brake trace shapes between teammates exposes braking confidence instantly.
+          </p>
+        </section>
+      </div>
+    ),
+  },
 };
 
 export function generateStaticParams() {

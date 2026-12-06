@@ -109,6 +109,8 @@ export default async function DriverDetailPage({
     "@type": "Person",
     "@id": `${canonicalUrl}/#driver`,
     name: driver.name,
+    url: canonicalUrl,
+    image: `${canonicalUrl}/opengraph-image`,
     jobTitle: "Formula 1 Racing Driver",
     nationality: driver.country,
     affiliation: {
@@ -121,6 +123,27 @@ export default async function DriverDetailPage({
       "Vehicle Dynamics",
     ],
     identifier: `#${driver.number}`,
+  };
+
+  const driverFaqs = [
+    {
+      question: `What car number and team does ${driver.name} drive for in 2026?`,
+      answer: `${driver.name} drives car #${driver.number} (${driver.code}) for ${driver.constructorName} in the 2026 FIA Formula 1 World Championship.`,
+    },
+    {
+      question: `How many points does ${driver.name} have in the 2026 F1 standings?`,
+      answer: `${driver.name} sits at P${driver.championshipRank} in the 2026 World Championship with ${driver.seasonPoints} points and ${driver.wins} race wins.`,
+    },
+  ];
+
+  const faqSchema = {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    mainEntity: driverFaqs.map((f) => ({
+      "@type": "Question",
+      name: f.question,
+      acceptedAnswer: { "@type": "Answer", text: f.answer },
+    })),
   };
 
   const breadcrumbsSchema = {
@@ -157,6 +180,10 @@ export default async function DriverDetailPage({
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbsSchema) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
       />
 
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10 w-full max-w-full overflow-hidden">
@@ -282,12 +309,19 @@ export default async function DriverDetailPage({
               <Shield className="w-4 h-4 text-emerald-400" />
               <span>Championship Standing: <strong>P{driver.championshipRank} ({driver.seasonPoints} points)</strong></span>
             </div>
-            <Link href="/standings">
-              <Button variant="outline" size="sm" className="text-xs font-mono gap-1.5">
-                <span>View Full Standings Table</span>
-                <ArrowLeft className="w-3.5 h-3.5 rotate-180" />
-              </Button>
-            </Link>
+            <div className="flex flex-wrap items-center gap-2">
+              <Link href={`/teams/${driver.constructorId}`}>
+                <Button variant="outline" size="sm" className="text-xs font-mono">
+                  {driver.constructorName} Team Profile
+                </Button>
+              </Link>
+              <Link href="/standings">
+                <Button variant="outline" size="sm" className="text-xs font-mono gap-1.5">
+                  <span>View Full Standings Table</span>
+                  <ArrowLeft className="w-3.5 h-3.5 rotate-180" />
+                </Button>
+              </Link>
+            </div>
           </div>
         </article>
 
