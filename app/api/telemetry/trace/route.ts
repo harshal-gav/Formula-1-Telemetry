@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getProTelemetryTrace } from "@/lib/api/openf1-server";
+import { GRAND_PRIX_LIST, getGrandPrixWeekendInfo } from "@/lib/grand-prix";
 
 export const dynamic = "force-dynamic";
 
@@ -24,11 +25,16 @@ export async function GET(req: NextRequest) {
       sessionType,
     });
 
+    const matchedGp = GRAND_PRIX_LIST.find(
+      (g) => g.id.toLowerCase() === gpId.toLowerCase() || g.round.toString() === gpId
+    );
+    const isGpLive = matchedGp ? getGrandPrixWeekendInfo(matchedGp).status === "live" : false;
+
     return NextResponse.json(payload, {
       status: 200,
       headers: {
         "Cache-Control":
-          payload.sessionKey && payload.sessionName.toLowerCase().includes("race")
+          isGpLive && payload.sessionKey
             ? "public, s-maxage=12, stale-while-revalidate=30"
             : "public, s-maxage=3600, stale-while-revalidate=86400",
       },

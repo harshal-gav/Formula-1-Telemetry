@@ -89,20 +89,26 @@ export default async function Image({
                 <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
               </svg>
             </div>
-            <span
+            <div
               style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "8px",
                 fontSize: "24px",
                 fontWeight: 900,
                 letterSpacing: "0.08em",
                 color: "#FFFFFF",
               }}
             >
-              FORMULA 1 <span style={{ color: "#E10600" }}>TELEMETRY</span>
-            </span>
+              <span>FORMULA 1</span>
+              <span style={{ color: "#E10600" }}>TELEMETRY</span>
+            </div>
           </div>
 
           <div
             style={{
+              display: "flex",
+              alignItems: "center",
               padding: "8px 18px",
               borderRadius: "999px",
               background: "rgba(225, 6, 0, 0.2)",
@@ -113,7 +119,7 @@ export default async function Image({
               fontFamily: "monospace",
             }}
           >
-            ROUND {gp.round} OF 23
+            {`ROUND ${gp.round} OF 23`}
           </div>
         </div>
 
@@ -211,8 +217,8 @@ export default async function Image({
             </div>
           </div>
 
-          <div style={{ fontSize: "13px", fontFamily: "monospace", color: "#64748B" }}>
-            formula1telemetry.com/races/{gp.round}
+          <div style={{ display: "flex", fontSize: "13px", fontFamily: "monospace", color: "#64748B" }}>
+            {`formula1telemetry.com/races/${gp.round}`}
           </div>
         </div>
       </div>

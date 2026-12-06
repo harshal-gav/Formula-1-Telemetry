@@ -92,20 +92,26 @@ export default async function Image({
                 #{driver.number}
               </span>
             </div>
-            <span
+            <div
               style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "8px",
                 fontSize: "24px",
                 fontWeight: 900,
                 letterSpacing: "0.08em",
                 color: "#FFFFFF",
               }}
             >
-              FORMULA 1 <span style={{ color: "#E10600" }}>TELEMETRY</span>
-            </span>
+              <span>FORMULA 1</span>
+              <span style={{ color: "#E10600" }}>TELEMETRY</span>
+            </div>
           </div>
 
           <div
             style={{
+              display: "flex",
+              alignItems: "center",
               padding: "8px 18px",
               borderRadius: "999px",
               background: "rgba(245, 158, 11, 0.2)",
@@ -116,7 +122,7 @@ export default async function Image({
               fontFamily: "monospace",
             }}
           >
-            RANK P{driver.championshipRank} ({driver.seasonPoints} PTS)
+            {`RANK P${driver.championshipRank} (${driver.seasonPoints} PTS)`}
           </div>
         </div>
 
@@ -214,8 +220,8 @@ export default async function Image({
             </div>
           </div>
 
-          <div style={{ fontSize: "13px", fontFamily: "monospace", color: "#64748B" }}>
-            formula1telemetry.com/drivers/{driver.id}
+          <div style={{ display: "flex", fontSize: "13px", fontFamily: "monospace", color: "#64748B" }}>
+            {`formula1telemetry.com/drivers/${driver.id}`}
           </div>
         </div>
       </div>
