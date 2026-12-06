@@ -96,20 +96,25 @@ export default function DashboardPage() {
   const { data: weekendData, isLoading: weekendLoading } = useQuery<WeekendApiResponse>({
     queryKey: ["f1", "weekend"],
     queryFn: async () => {
-      const res = await fetch("/api/f1/weekend");
+      const res = await fetch("/api/f1/weekend?slim=1");
       if (!res.ok) throw new Error("Failed to load live weekend status");
       return res.json();
     },
-    staleTime: (query) => (query.state.data?.liveRaceSummary?.isLive ? 0 : 60 * 1000),
+    staleTime: (query) => (query.state.data?.liveRaceSummary?.isLive ? 15 * 1000 : 5 * 60 * 1000),
     refetchInterval: (query) =>
       query.state.data?.liveRaceSummary?.isLive || query.state.data?.liveGP ? 20000 : false,
+    refetchIntervalInBackground: false,
   });
 
-  // Real-time SSE live stream for Paddock Overview while race is active
+  // Real-time SSE live stream ONLY locally; in production Dashboard uses CDN-cached /api/f1/weekend?slim=1
   const liveGpId = weekendData?.liveGP?.id;
   const liveGpRound = weekendData?.liveGP?.round;
   useEffect(() => {
-    if (!liveGpId || liveGpRound === undefined) return;
+    const allowSSE =
+      process.env.NEXT_PUBLIC_ENABLE_SSE === "1" ||
+      (typeof window !== "undefined" &&
+        (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"));
+    if (!allowSSE || !liveGpId || liveGpRound === undefined) return;
     const es = new EventSource(
       `/api/telemetry/live/stream?gpId=${encodeURIComponent(liveGpId)}&round=${liveGpRound}`
     );

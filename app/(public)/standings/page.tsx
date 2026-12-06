@@ -9,7 +9,7 @@ import { ProMarketingCard } from "@/components/pro/pro-marketing-card";
 import { getTeamColor } from "@/lib/utils";
 import { getLiveStandingsSnapshot } from "@/lib/api/f1-live-server";
 
-export const revalidate = 30; // ISR every 30s during live race days
+export const revalidate = 3600; // ISR hourly to reduce Vercel ISR reads/writes
 
 const CANONICAL_URL = "https://www.formula1telemetry.com/standings";
 
@@ -212,7 +212,7 @@ export default async function StandingsPage() {
                             </span>
                           </td>
                           <td className="py-2.5 px-3 sm:px-4 font-bold text-white">
-                            <Link href={`/drivers/${driver.id}`} className="flex items-center gap-2 hover:text-racing-red transition-colors">
+                            <Link href={`/drivers/${driver.id}`} prefetch={false} className="flex items-center gap-2 hover:text-racing-red transition-colors">
                               <span
                                 className="w-1.5 h-4 rounded-full shrink-0"
                                 style={{ backgroundColor: teamColor }}
@@ -233,6 +233,7 @@ export default async function StandingsPage() {
                           <td className="py-2.5 px-3 text-center">
                             <Link
                               href={`/drivers/${driver.id}`}
+                              prefetch={false}
                               className="text-xs text-racing-cyan hover:underline inline-flex items-center gap-0.5"
                             >
                               <span>Trace</span>

@@ -2,6 +2,7 @@ import { ImageResponse } from "next/og";
 import { PRO_DRIVERS } from "@/lib/drivers";
 
 export const runtime = "nodejs";
+export const revalidate = 604800; // Cache driver OG image 7 days on CDN
 
 export const size = {
   width: 1200,

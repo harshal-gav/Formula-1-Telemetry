@@ -9,7 +9,7 @@ import { ProMarketingCard } from "@/components/pro/pro-marketing-card";
 import { COMPARE_PAIRS, resolveDriverByToken } from "@/lib/compare-pairs";
 import { getLiveStandingsSnapshot } from "@/lib/api/f1-live-server";
 
-export const revalidate = 300; // ISR 5 mins
+export const revalidate = 21600; // ISR 6 hours to conserve Vercel ISR quota
 
 const CANONICAL_URL = "https://www.formula1telemetry.com/compare";
 
@@ -89,7 +89,7 @@ export default async function CompareIndexPage() {
             const d1 = item.d1!;
             const d2 = item.d2!;
             return (
-              <Link key={item.slug} href={`/compare/${item.slug}`}>
+              <Link key={item.slug} href={`/compare/${item.slug}`} prefetch={false}>
                 <Card className="hover:border-zinc-700 transition-all hover:-translate-y-1 bg-carbon-900/90 group h-full">
                   <CardContent className="p-5 flex flex-col justify-between h-full space-y-4">
                     <div className="flex items-center justify-between">

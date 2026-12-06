@@ -9,7 +9,7 @@ import { ProMarketingCard } from "@/components/pro/pro-marketing-card";
 import { getTeamColor } from "@/lib/utils";
 import { getLiveStandingsSnapshot } from "@/lib/api/f1-live-server";
 
-export const revalidate = 30; // ISR every 30s during live race days
+export const revalidate = 3600; // ISR hourly to reduce Vercel ISR reads/writes
 
 const CANONICAL_URL = "https://www.formula1telemetry.com/drivers";
 
@@ -137,7 +137,7 @@ export default async function DriversPage() {
 
             return (
               <article key={driver.id}>
-                <Link href={`/drivers/${driver.id}`}>
+                <Link href={`/drivers/${driver.id}`} prefetch={false}>
                   <Card className="hover:border-zinc-700 bg-carbon-900/90 hover:-translate-y-1 transition-all group overflow-hidden relative h-full">
                     <div
                       className="absolute top-0 left-0 w-1.5 h-full"

@@ -45,38 +45,38 @@ export function Footer() {
           </h4>
           <ul className="space-y-2 text-xs">
             <li>
-              <Link href="/races" className="hover:text-white transition-colors">
+              <Link prefetch={false} href="/races" className="hover:text-white transition-colors">
                 Grand Prix Calendar
               </Link>
             </li>
             <li>
-              <Link href="/standings" className="hover:text-white transition-colors">
+              <Link prefetch={false} href="/standings" className="hover:text-white transition-colors">
                 Championship Standings
               </Link>
             </li>
             <li>
-              <Link href="/drivers" className="hover:text-white transition-colors">
+              <Link prefetch={false} href="/drivers" className="hover:text-white transition-colors">
                 Driver Roster
               </Link>
             </li>
             <li>
-              <Link href="/teams" className="hover:text-white transition-colors">
+              <Link prefetch={false} href="/teams" className="hover:text-white transition-colors">
                 2026 Teams &amp; Constructors
               </Link>
             </li>
             <li>
-              <Link href="/compare" className="hover:text-white transition-colors">
+              <Link prefetch={false} href="/compare" className="hover:text-white transition-colors">
                 Driver Comparisons (H2H)
               </Link>
             </li>
             <li>
-              <Link href="/circuits" className="hover:text-white transition-colors flex items-center gap-1">
+              <Link prefetch={false} href="/circuits" className="hover:text-white transition-colors flex items-center gap-1">
                 <MapPin className="w-3 h-3 text-racing-red" />
                 <span>Circuits & Tracks</span>
               </Link>
             </li>
             <li>
-              <Link href="/pricing" className="hover:text-white transition-colors">
+              <Link prefetch={false} href="/pricing" className="hover:text-white transition-colors">
                 Pro Membership ($9.99/mo)
               </Link>
             </li>
@@ -90,33 +90,33 @@ export function Footer() {
           </h4>
           <ul className="space-y-2 text-xs">
             <li>
-              <Link href="/guides/how-to-read-f1-telemetry" className="hover:text-white transition-colors flex items-center gap-1">
+              <Link prefetch={false} href="/guides/how-to-read-f1-telemetry" className="hover:text-white transition-colors flex items-center gap-1">
                 <BookOpen className="w-3 h-3 text-blue-400" />
                 <span>Reading Telemetry</span>
               </Link>
             </li>
             <li>
-              <Link href="/guides/undercut-vs-overcut-explained" className="hover:text-white transition-colors">
+              <Link prefetch={false} href="/guides/undercut-vs-overcut-explained" className="hover:text-white transition-colors">
                 Undercut vs Overcut
               </Link>
             </li>
             <li>
-              <Link href="/guides/what-is-drs-in-f1-telemetry" className="hover:text-white transition-colors">
+              <Link prefetch={false} href="/guides/what-is-drs-in-f1-telemetry" className="hover:text-white transition-colors">
                 DRS in Telemetry
               </Link>
             </li>
             <li>
-              <Link href="/guides/tyre-degradation-models-explained" className="hover:text-white transition-colors">
+              <Link prefetch={false} href="/guides/tyre-degradation-models-explained" className="hover:text-white transition-colors">
                 Tyre Degradation Models
               </Link>
             </li>
             <li>
-              <Link href="/guides/2026-f1-active-aerodynamics-telemetry" className="hover:text-white transition-colors">
+              <Link prefetch={false} href="/guides/2026-f1-active-aerodynamics-telemetry" className="hover:text-white transition-colors">
                 2026 Active Aero &amp; MGU-K
               </Link>
             </li>
             <li>
-              <Link href="/guides/how-to-read-f1-live-timing-tower" className="hover:text-white transition-colors">
+              <Link prefetch={false} href="/guides/how-to-read-f1-live-timing-tower" className="hover:text-white transition-colors">
                 Live Timing Tower Guide
               </Link>
             </li>
@@ -130,31 +130,31 @@ export function Footer() {
           </h4>
           <ul className="space-y-2 text-xs">
             <li>
-              <Link href="/pro/telemetry" className="hover:text-white transition-colors flex items-center gap-1">
+              <Link prefetch={false} href="/pro/telemetry" className="hover:text-white transition-colors flex items-center gap-1">
                 <Zap className="w-3 h-3 text-amber-400" />
                 Speed & Throttle Traces
               </Link>
             </li>
             <li>
-              <Link href="/pro/strategy" className="hover:text-white transition-colors flex items-center gap-1">
+              <Link prefetch={false} href="/pro/strategy" className="hover:text-white transition-colors flex items-center gap-1">
                 <Zap className="w-3 h-3 text-amber-400" />
                 Tyre Stint Degradation
               </Link>
             </li>
             <li>
-              <Link href="/pro/replay" className="hover:text-white transition-colors flex items-center gap-1">
+              <Link prefetch={false} href="/pro/replay" className="hover:text-white transition-colors flex items-center gap-1">
                 <Zap className="w-3 h-3 text-amber-400" />
                 Session Replay Tower
               </Link>
             </li>
             <li>
-              <Link href="/pro/predictor" className="hover:text-white transition-colors flex items-center gap-1">
+              <Link prefetch={false} href="/pro/predictor" className="hover:text-white transition-colors flex items-center gap-1">
                 <Zap className="w-3 h-3 text-amber-400" />
                 Race Outcome Predictor
               </Link>
             </li>
             <li>
-              <Link href="/pro/laps" className="hover:text-white transition-colors flex items-center gap-1">
+              <Link prefetch={false} href="/pro/laps" className="hover:text-white transition-colors flex items-center gap-1">
                 <Zap className="w-3 h-3 text-amber-400" />
                 Lap Time Charts
               </Link>
@@ -169,34 +169,34 @@ export function Footer() {
           </h4>
           <ul className="space-y-2 text-xs">
             <li>
-              <Link href="/about" className="hover:text-white transition-colors flex items-center gap-1">
+              <Link prefetch={false} href="/about" className="hover:text-white transition-colors flex items-center gap-1">
                 <Info className="w-3 h-3 text-emerald-400" />
                 <span>About & Mission</span>
               </Link>
             </li>
             <li>
-              <Link href="/methodology" className="hover:text-white transition-colors flex items-center gap-1">
+              <Link prefetch={false} href="/methodology" className="hover:text-white transition-colors flex items-center gap-1">
                 <FileText className="w-3 h-3 text-emerald-400" />
                 <span>Data Methodology</span>
               </Link>
             </li>
             <li>
-              <Link href="/changelog" className="hover:text-white transition-colors">
+              <Link prefetch={false} href="/changelog" className="hover:text-white transition-colors">
                 Changelog & Updates
               </Link>
             </li>
             <li>
-              <Link href="/terms" className="hover:text-white transition-colors">
+              <Link prefetch={false} href="/terms" className="hover:text-white transition-colors">
                 Terms of Service
               </Link>
             </li>
             <li>
-              <Link href="/privacy" className="hover:text-white transition-colors">
+              <Link prefetch={false} href="/privacy" className="hover:text-white transition-colors">
                 Privacy Policy
               </Link>
             </li>
             <li>
-              <Link href="/refund" className="hover:text-white transition-colors">
+              <Link prefetch={false} href="/refund" className="hover:text-white transition-colors">
                 Refund & Cancellation
               </Link>
             </li>

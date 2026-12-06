@@ -10,14 +10,31 @@ export async function GET(req: NextRequest) {
     const sessionType = searchParams.get("sessionType") || "auto";
     const roundStr = searchParams.get("round");
     const round = roundStr ? Number(roundStr) : undefined;
+    const isSlim = searchParams.get("slim") === "1";
 
     const payload = await getProLiveTimingData(gpId, sessionType, round);
 
     const cacheHeader = payload.session?.isLive
-      ? "no-store, no-cache, must-revalidate"
-      : "public, s-maxage=1800, stale-while-revalidate=86400";
+      ? "public, s-maxage=3, stale-while-revalidate=6"
+      : "public, s-maxage=3600, stale-while-revalidate=86400";
 
-    return NextResponse.json(payload, {
+    const body = isSlim
+      ? {
+          gpId: payload.gpId,
+          round: payload.round,
+          mode: payload.mode,
+          session: payload.session,
+          totalLaps: payload.totalLaps,
+          weather: payload.weather,
+          latestFrame: payload.frames[payload.frames.length - 1] || null,
+          raceControl: payload.raceControl,
+          teamRadio: payload.teamRadio,
+          pitStops: payload.pitStops,
+          overallBest: payload.overallBest,
+        }
+      : payload;
+
+    return NextResponse.json(body, {
       status: 200,
       headers: {
         "Cache-Control": cacheHeader,

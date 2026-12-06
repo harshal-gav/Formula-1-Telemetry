@@ -66,6 +66,7 @@ export function Navbar() {
               <Link
                 key={link.href}
                 href={link.href}
+                prefetch={false}
                 className={`whitespace-nowrap flex items-center gap-1 px-2 xl:px-2.5 py-1.5 rounded-md text-xs xl:text-sm font-medium transition-colors ${
                   isActive
                     ? "bg-zinc-800 text-white font-semibold"
@@ -169,6 +170,7 @@ export function Navbar() {
               <Link
                 key={link.href}
                 href={link.href}
+                prefetch={false}
                 onClick={() => setMobileMenuOpen(false)}
                 className="flex items-center justify-between px-3 py-2 rounded-md text-sm font-medium text-zinc-300 hover:bg-zinc-800 hover:text-white"
               >

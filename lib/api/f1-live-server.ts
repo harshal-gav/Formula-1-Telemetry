@@ -49,7 +49,8 @@ async function fetchCachedJson<T>(
   cacheKey: string,
   url: string,
   ttlSeconds: number,
-  timeoutMs = 5000
+  timeoutMs = 5000,
+  fresh = false
 ): Promise<T> {
   const cached = getCachedValue<T>(cacheKey);
   if (cached !== null) return cached;
@@ -63,7 +64,9 @@ async function fetchCachedJson<T>(
         Accept: "application/json",
         "User-Agent": "Formula1Telemetry/1.0 (Next.js Application; +https://www.formula1telemetry.com)",
       },
-      cache: "no-store",
+      // Avoid `cache: "no-store"` in ISR Server Components (which forces dynamic SSR per request).
+      // Dynamic API routes pass `fresh = true` while public ISR pages cache upstream fetches for 1 hour.
+      ...(fresh ? { cache: "no-store" as const } : { next: { revalidate: 3600 } }),
       signal: AbortSignal.timeout(timeoutMs),
     });
 
@@ -84,23 +87,33 @@ async function fetchCachedJson<T>(
   }
 }
 
-export async function fetchJolpicaLive<T>(endpoint: string, ttlSeconds = 300): Promise<T> {
+export async function fetchJolpicaLive<T>(
+  endpoint: string,
+  ttlSeconds = 300,
+  fresh = false
+): Promise<T> {
   const normalized = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
   return fetchCachedJson<T>(
     `jolpica:${normalized}`,
     `${JOLPICA_BASE}${normalized}`,
     ttlSeconds,
-    5000
+    5000,
+    fresh
   );
 }
 
-export async function fetchOpenF1Live<T>(endpoint: string, ttlSeconds = 120): Promise<T> {
+export async function fetchOpenF1Live<T>(
+  endpoint: string,
+  ttlSeconds = 120,
+  fresh = false
+): Promise<T> {
   const normalized = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
   return fetchCachedJson<T>(
     `openf1:${normalized}`,
     `${OPENF1_BASE}${normalized}`,
     ttlSeconds,
-    5000
+    5000,
+    fresh
   );
 }
 
@@ -159,11 +172,12 @@ function resolveGpIdForOpenF1Session(s: OpenF1SessionRaw): string | null {
  * Fetches 2026 OpenF1 sessions and maps each session to its Grand Prix ID and locality keys.
  */
 export async function getOpenF1SessionsByGP(
-  year = 2026
+  year = 2026,
+  fresh = false
 ): Promise<Map<string, GrandPrixSessionWindow[]>> {
   const map = new Map<string, GrandPrixSessionWindow[]>();
   try {
-    const sessions = await fetchOpenF1Live<OpenF1SessionRaw[]>(`/sessions?year=${year}`, 90);
+    const sessions = await fetchOpenF1Live<OpenF1SessionRaw[]>(`/sessions?year=${year}`, 90, fresh);
     if (!Array.isArray(sessions)) return map;
 
     for (const s of sessions) {
@@ -310,16 +324,20 @@ export async function getLiveStandingsSnapshot(): Promise<LiveStandingsSnapshot>
   }
 }
 
-export async function getSeasonRacesEnriched(now: Date = new Date()): Promise<{
+export async function getSeasonRacesEnriched(
+  now: Date = new Date(),
+  options?: { fresh?: boolean }
+): Promise<{
   races: GrandPrixCircuit[];
   liveGP: GrandPrixCircuit | null;
   latestCompletedGP: GrandPrixCircuit | null;
   nextUpcomingGP: GrandPrixCircuit | null;
 }> {
+  const fresh = options?.fresh ?? false;
   const [scheduleRes, lastResultRes, sessionsByGP] = await Promise.all([
-    fetchJolpicaLive<any>("/current.json", 600).catch(() => null),
-    fetchJolpicaLive<any>("/current/last/results.json", 180).catch(() => null),
-    getOpenF1SessionsByGP(2026),
+    fetchJolpicaLive<any>("/current.json", 600, fresh).catch(() => null),
+    fetchJolpicaLive<any>("/current/last/results.json", 180, fresh).catch(() => null),
+    getOpenF1SessionsByGP(2026, fresh),
   ]);
 
   const scheduleRaces: Race[] = scheduleRes?.MRData?.RaceTable?.Races || [];
@@ -436,13 +454,15 @@ function buildFallbackSessions(
 
 export async function getRoundLiveDetails(
   gp: GrandPrixCircuit,
-  now: Date = new Date()
+  now: Date = new Date(),
+  options?: { fresh?: boolean }
 ): Promise<RoundLiveDetails> {
+  const fresh = options?.fresh ?? false;
   const [raceResData, qualiResData, scheduleData, sessionsByGP] = await Promise.all([
-    fetchJolpicaLive<any>(`/current/${gp.round}/results.json`, 180).catch(() => null),
-    fetchJolpicaLive<any>(`/current/${gp.round}/qualifying.json`, 180).catch(() => null),
-    fetchJolpicaLive<any>("/current.json", 600).catch(() => null),
-    getOpenF1SessionsByGP(2026),
+    fetchJolpicaLive<any>(`/current/${gp.round}/results.json`, 180, fresh).catch(() => null),
+    fetchJolpicaLive<any>(`/current/${gp.round}/qualifying.json`, 180, fresh).catch(() => null),
+    fetchJolpicaLive<any>("/current.json", 600, fresh).catch(() => null),
+    getOpenF1SessionsByGP(2026, fresh),
   ]);
 
   const scheduleRaces: any[] = scheduleData?.MRData?.RaceTable?.Races || [];

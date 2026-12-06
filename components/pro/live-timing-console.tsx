@@ -201,7 +201,7 @@ export function LiveTimingConsole() {
     if (!isLiveNow) setSseConnected(false);
   }, [isLiveNow]);
 
-  // Real-time Server-Sent Events push stream (zero polling lag)
+  // Hybrid real-time sync: SSE locally (0-lag), lightweight Edge-cached ?slim=1 polling in production (-95% Vercel CPU/Transfer)
   useEffect(() => {
     const canStream =
       isLiveNow &&
@@ -213,57 +213,79 @@ export function LiveTimingConsole() {
     }
 
     const qKey = ["pro", "live", selectedGP.id, selectedGP.round ?? 0, sessionType] as const;
-    const url = `/api/telemetry/live/stream?gpId=${encodeURIComponent(selectedGP.id)}&round=${selectedGP.round}`;
-    const es = new EventSource(url);
 
-    es.onopen = () => setSseConnected(true);
-    es.onmessage = (evt) => {
-      try {
-        const delta = JSON.parse(evt.data);
-        if (!delta?.latestFrame) return;
-        setSseConnected(true);
-
-        const recvAt = Date.now();
-        for (const r of delta.latestFrame.rows as LiveTimingRow[]) {
-          animTargetsRef.current.set(r.driverNumber, {
-            progress: r.trackProgress,
-            lapSec: Math.max(65, r.lastLapSeconds || selectedGP.baseLapTimeSeconds || 86),
-            receivedAtMs: recvAt,
-          });
-        }
-
-        queryClient.setQueryData<ProLiveTimingPayload>(qKey, (prev) => {
-          if (!prev) return prev;
-          const nextFrames = [...prev.frames];
-          const existingIdx = nextFrames.findIndex((f) => f.lap === delta.latestFrame.lap);
-          if (existingIdx >= 0) {
-            nextFrames[existingIdx] = delta.latestFrame;
-          } else {
-            nextFrames.push(delta.latestFrame);
-          }
-          return {
-            ...prev,
-            session: delta.session || prev.session,
-            totalLaps: delta.totalLaps ?? prev.totalLaps,
-            weather: delta.weather || prev.weather,
-            frames: nextFrames,
-            raceControl: delta.raceControl ?? prev.raceControl,
-            teamRadio: delta.teamRadio ?? prev.teamRadio,
-            pitStops: delta.pitStops ?? prev.pitStops,
-            overallBest: delta.overallBest ?? prev.overallBest,
-          };
+    const applySlimDelta = (delta: any) => {
+      if (!delta?.latestFrame) return;
+      const recvAt = Date.now();
+      for (const r of delta.latestFrame.rows as LiveTimingRow[]) {
+        animTargetsRef.current.set(r.driverNumber, {
+          progress: r.trackProgress,
+          lapSec: Math.max(65, r.lastLapSeconds || selectedGP.baseLapTimeSeconds || 86),
+          receivedAtMs: recvAt,
         });
-      } catch {
-        // Ignore malformed SSE packet
       }
-    };
-    es.onerror = () => {
-      setSseConnected(false);
+
+      queryClient.setQueryData<ProLiveTimingPayload>(qKey, (prev) => {
+        if (!prev) return prev;
+        const nextFrames = [...prev.frames];
+        const existingIdx = nextFrames.findIndex((f) => f.lap === delta.latestFrame.lap);
+        if (existingIdx >= 0) {
+          nextFrames[existingIdx] = delta.latestFrame;
+        } else {
+          nextFrames.push(delta.latestFrame);
+        }
+        return {
+          ...prev,
+          session: delta.session || prev.session,
+          totalLaps: delta.totalLaps ?? prev.totalLaps,
+          weather: delta.weather || prev.weather,
+          frames: nextFrames,
+          raceControl: delta.raceControl ?? prev.raceControl,
+          teamRadio: delta.teamRadio ?? prev.teamRadio,
+          pitStops: delta.pitStops ?? prev.pitStops,
+          overallBest: delta.overallBest ?? prev.overallBest,
+        };
+      });
     };
 
+    const allowSSE =
+      process.env.NEXT_PUBLIC_ENABLE_SSE === "1" ||
+      (typeof window !== "undefined" &&
+        (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"));
+
+    if (allowSSE) {
+      const url = `/api/telemetry/live/stream?gpId=${encodeURIComponent(selectedGP.id)}&round=${selectedGP.round}`;
+      const es = new EventSource(url);
+      es.onopen = () => setSseConnected(true);
+      es.onmessage = (evt) => {
+        try {
+          setSseConnected(true);
+          applySlimDelta(JSON.parse(evt.data));
+        } catch {}
+      };
+      es.onerror = () => setSseConnected(false);
+      return () => {
+        es.close();
+        setSseConnected(false);
+      };
+    }
+
+    // Production Vercel mode: Edge-coalesced 4s slim (~7KB) refresh, paused when tab hidden
+    let stopped = false;
+    const pollSlim = async () => {
+      if (stopped || (typeof document !== "undefined" && document.visibilityState !== "visible")) return;
+      try {
+        const res = await fetch(
+          `/api/telemetry/live?gpId=${encodeURIComponent(selectedGP.id)}&round=${selectedGP.round}&sessionType=${encodeURIComponent(sessionType)}&slim=1`
+        );
+        if (res.ok) applySlimDelta(await res.json());
+      } catch {}
+    };
+
+    const timer = setInterval(pollSlim, 4000);
     return () => {
-      es.close();
-      setSseConnected(false);
+      stopped = true;
+      clearInterval(timer);
     };
   }, [isLiveNow, livePolling, selectedGP.id, selectedGP.round, selectedGP.baseLapTimeSeconds, sessionType, queryClient]);
   const isRealOpenF1 = liveData?.mode === "openf1";

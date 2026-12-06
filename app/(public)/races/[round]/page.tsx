@@ -28,7 +28,7 @@ import { PRO_DRIVERS } from "@/lib/drivers";
 import { getRoundLiveDetails } from "@/lib/api/f1-live-server";
 import { getSignalRWeekendSummary } from "@/lib/api/f1-signalr-live";
 
-export const revalidate = 15; // ISR every 15s for live sessions & results
+export const revalidate = 1800; // ISR every 30 mins (live banner uses Edge-cached API)
 
 export function generateStaticParams() {
   return GRAND_PRIX_LIST.filter((gp) => gp.round > 0).map((gp) => ({ round: gp.round.toString() }));

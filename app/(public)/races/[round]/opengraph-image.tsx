@@ -2,6 +2,7 @@ import { ImageResponse } from "next/og";
 import { GRAND_PRIX_LIST } from "@/lib/grand-prix";
 
 export const runtime = "nodejs";
+export const revalidate = 604800; // Cache race OG image 7 days on CDN
 
 export const size = {
   width: 1200,

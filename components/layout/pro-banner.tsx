@@ -20,6 +20,8 @@ interface BannerLiveSummary {
   topLeader?: string;
 }
 
+const BANNER_CACHE_KEY = "f1_banner_weekend_v1";
+
 export function ProBanner() {
   const { isPro } = useSubscription();
   const [focusGP, setFocusGP] = useState<GrandPrixCircuit | null>(null);
@@ -34,23 +36,48 @@ export function ProBanner() {
     setFocusGP(initial || null);
 
     let active = true;
-    fetch("/api/f1/weekend")
+    const applyData = (data: any) => {
+      if (!active || !data) return;
+      const resolved: GrandPrixCircuit | null =
+        data.liveGP || data.latestCompletedGP || data.nextUpcomingGP || null;
+      if (resolved) setFocusGP(resolved);
+      if (data.liveRaceSummary?.isLive) {
+        const p1 = data.liveRaceSummary.topDrivers?.[0];
+        setLiveSummary({
+          isLive: true,
+          sessionName: data.liveRaceSummary.sessionName || "Race",
+          currentLap: data.liveRaceSummary.currentLap,
+          totalLaps: data.liveRaceSummary.totalLaps,
+          topLeader: p1 ? `${p1.code} P1` : undefined,
+        });
+      }
+    };
+
+    try {
+      const cachedRaw = sessionStorage.getItem(BANNER_CACHE_KEY);
+      if (cachedRaw) {
+        const cached = JSON.parse(cachedRaw);
+        if (cached?.data && cached.expiresAt > Date.now()) {
+          applyData(cached.data);
+          return () => {
+            active = false;
+          };
+        }
+      }
+    } catch {}
+
+    fetch("/api/f1/weekend?slim=1")
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (!active || !data) return;
-        const resolved: GrandPrixCircuit | null =
-          data.liveGP || data.latestCompletedGP || data.nextUpcomingGP || null;
-        if (resolved) setFocusGP(resolved);
-        if (data.liveRaceSummary?.isLive) {
-          const p1 = data.liveRaceSummary.topDrivers?.[0];
-          setLiveSummary({
-            isLive: true,
-            sessionName: data.liveRaceSummary.sessionName || "Race",
-            currentLap: data.liveRaceSummary.currentLap,
-            totalLaps: data.liveRaceSummary.totalLaps,
-            topLeader: p1 ? `${p1.code} P1` : undefined,
-          });
-        }
+        if (!data) return;
+        applyData(data);
+        try {
+          const ttlMs = data.liveRaceSummary?.isLive ? 45 * 1000 : 10 * 60 * 1000;
+          sessionStorage.setItem(
+            BANNER_CACHE_KEY,
+            JSON.stringify({ data, expiresAt: Date.now() + ttlMs })
+          );
+        } catch {}
       })
       .catch(() => {});
 
@@ -71,6 +98,7 @@ export function ProBanner() {
         {focusGP ? (
           <Link
             href={`/races/${focusGP.round}`}
+            prefetch={false}
             className="flex items-center gap-2 min-w-0 group hover:opacity-95 transition-opacity"
           >
             <span
@@ -128,6 +156,7 @@ export function ProBanner() {
 
           <Link
             href={isPro ? "/pro/live-timing" : "/pricing"}
+            prefetch={false}
             className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-racing-red hover:bg-red-600 text-white font-bold text-[10px] sm:text-[11px] uppercase tracking-wider transition-all shadow-sm shadow-racing-red/40 hover:scale-[1.02]"
           >
             <Zap className="w-3 h-3 fill-white shrink-0" />

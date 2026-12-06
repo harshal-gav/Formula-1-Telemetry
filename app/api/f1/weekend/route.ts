@@ -4,14 +4,17 @@ import { getSignalRWeekendSummary } from "@/lib/api/f1-signalr-live";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
+    const slim = new URL(req.url).searchParams.get("slim") === "1";
     const { races, liveGP, latestCompletedGP, nextUpcomingGP } =
-      await getSeasonRacesEnriched(new Date());
+      await getSeasonRacesEnriched(new Date(), { fresh: true });
 
     const focusGP = liveGP || nextUpcomingGP || latestCompletedGP;
     const [focusDetails, liveRaceSummary] = await Promise.all([
-      focusGP ? getRoundLiveDetails(focusGP, new Date()) : Promise.resolve(null),
+      !slim && focusGP
+        ? getRoundLiveDetails(focusGP, new Date(), { fresh: true })
+        : Promise.resolve(null),
       liveGP ? getSignalRWeekendSummary(liveGP).catch(() => null) : Promise.resolve(null),
     ]);
 
@@ -23,14 +26,14 @@ export async function GET() {
         latestCompletedGP,
         focusDetails,
         liveRaceSummary,
-        races,
+        races: slim ? [] : races,
       },
       {
         status: 200,
         headers: {
           "Cache-Control": liveRaceSummary?.isLive
-            ? "no-store, no-cache, must-revalidate"
-            : "public, s-maxage=60, stale-while-revalidate=300",
+            ? "public, s-maxage=20, stale-while-revalidate=60"
+            : "public, s-maxage=300, stale-while-revalidate=1800",
         },
       }
     );

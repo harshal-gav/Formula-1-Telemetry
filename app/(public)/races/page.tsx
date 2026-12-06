@@ -8,7 +8,7 @@ import { FAQAccordion } from "@/components/ui/faq-accordion";
 import { ProMarketingCard } from "@/components/pro/pro-marketing-card";
 import { getSeasonRacesEnriched } from "@/lib/api/f1-live-server";
 
-export const revalidate = 30; // ISR every 30s for live weekend status
+export const revalidate = 3600; // ISR hourly to reduce Vercel ISR reads/writes
 
 const CANONICAL_URL = "https://www.formula1telemetry.com/races";
 
@@ -134,7 +134,7 @@ export default async function RacesPage() {
 
             return (
               <article key={race.round}>
-                <Link href={`/races/${race.round}`}>
+                <Link href={`/races/${race.round}`} prefetch={false}>
                   <Card className="hover:border-zinc-700 transition-all hover:-translate-y-1 bg-carbon-900/90 group h-full">
                     <CardContent className="p-5 flex flex-col justify-between h-full space-y-4">
                       <div className="flex items-start justify-between">

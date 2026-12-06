@@ -119,6 +119,7 @@ export function ProMarketingCard({
             <Link
               key={feat.id}
               href={feat.href}
+              prefetch={false}
               className="text-[10px] font-mono px-2 py-0.5 rounded bg-zinc-900 border border-zinc-800 text-zinc-300 hover:border-racing-red/50 hover:text-white transition-colors"
             >
               {feat.shortTitle}
@@ -161,6 +162,7 @@ export function ProMarketingCard({
               <Link
                 key={feat.id}
                 href={feat.href}
+                prefetch={false}
                 className="group p-3.5 rounded-xl bg-carbon-950/90 border border-zinc-800/80 hover:border-racing-red/50 transition-all space-y-1.5"
               >
                 <div className="flex items-center justify-between gap-2">
@@ -203,7 +205,7 @@ export function ProMarketingCard({
             )}
           </Button>
 
-          <Link href="/pricing" className="w-full sm:w-auto">
+          <Link href="/pricing" prefetch={false} className="w-full sm:w-auto">
             <Button variant="outline" size="lg" className="w-full sm:w-auto text-xs">
               Compare All Plan Features
             </Button>

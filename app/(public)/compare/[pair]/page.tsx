@@ -11,7 +11,7 @@ import { ProMarketingCard } from "@/components/pro/pro-marketing-card";
 import { COMPARE_PAIRS, parseComparePair } from "@/lib/compare-pairs";
 import { getLiveStandingsSnapshot } from "@/lib/api/f1-live-server";
 
-export const revalidate = 300; // ISR 5 mins
+export const revalidate = 21600; // ISR 6 hours to conserve Vercel ISR quota
 
 export function generateStaticParams() {
   return COMPARE_PAIRS.map((p) => ({ pair: p.slug }));

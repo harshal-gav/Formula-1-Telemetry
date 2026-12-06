@@ -130,7 +130,7 @@ export default function CircuitsDirectoryPage() {
         <section aria-label="23 Formula 1 Circuits" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {circuits.filter((c) => c.round > 0).map((c) => (
             <article key={c.id}>
-              <Link href={`/circuits/${c.id}`}>
+              <Link href={`/circuits/${c.id}`} prefetch={false}>
                 <Card className="hover:border-zinc-700 transition-all hover:-translate-y-1 bg-carbon-900/90 group h-full">
                   <CardContent className="p-5 flex flex-col justify-between h-full space-y-4">
                     <div className="flex items-start justify-between">

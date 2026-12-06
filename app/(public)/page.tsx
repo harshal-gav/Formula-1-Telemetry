@@ -30,7 +30,7 @@ import {
   getSeasonRacesEnriched,
 } from "@/lib/api/f1-live-server";
 
-export const revalidate = 30; // ISR every 30 seconds for live weekend updates
+export const revalidate = 3600; // ISR hourly to conserve Vercel ISR quota
 
 const CANONICAL_URL = "https://www.formula1telemetry.com";
 
@@ -251,6 +251,7 @@ export default async function LandingPage() {
                 <Link
                   key={driver.id}
                   href={`/drivers/${driver.id}`}
+                  prefetch={false}
                   className="flex items-center gap-1.5 hover:text-white transition-colors"
                 >
                   <span className="text-amber-400 font-bold">P{idx + 1}</span>
@@ -317,7 +318,7 @@ export default async function LandingPage() {
                         </li>
                       ))}
                     </ul>
-                    <Link href={feat.href} className="block pt-1">
+                    <Link href={feat.href} prefetch={false} className="block pt-1">
                       <Button variant="outline" size="sm" className="w-full text-xs font-mono justify-between">
                         <span>Explore {feat.shortTitle}</span>
                         <ArrowRight className="w-3.5 h-3.5" />
@@ -347,6 +348,7 @@ export default async function LandingPage() {
               <Link
                 key={c.id}
                 href={`/circuits/${c.id}`}
+                prefetch={false}
                 className="p-4 rounded-xl border border-zinc-800 bg-carbon-900 hover:border-zinc-700 transition-all hover:-translate-y-1 group"
               >
                 <div className="flex items-center justify-between text-xs text-zinc-500 mb-2 font-mono">

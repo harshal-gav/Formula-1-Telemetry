@@ -4,6 +4,7 @@ import { getSignalRLiveDelta, subscribeSignalRUpdates } from "@/lib/api/f1-signa
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+export const maxDuration = 25;
 
 function resolveTargetGP(gpId: string, roundParam?: number) {
   const list = getDynamicGrandPrixList();

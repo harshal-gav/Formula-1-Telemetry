@@ -32,9 +32,10 @@ export function useProSession(
       }
       return res.json();
     },
-    staleTime: (query) => (query.state.data?.session?.isLive ? 0 : 1000 * 60 * 30),
+    staleTime: (query) => (query.state.data?.session?.isLive ? 1000 * 12 : 1000 * 60 * 30),
     gcTime: 1000 * 60 * 60,
-    refetchInterval: (query) => (query.state.data?.session?.isLive ? 3000 : false),
+    refetchInterval: (query) => (query.state.data?.session?.isLive ? 15000 : false),
+    refetchIntervalInBackground: false,
     refetchOnWindowFocus: false,
     retry: 1,
   });
@@ -81,9 +82,10 @@ export function useProTelemetryTrace(params: {
       return res.json();
     },
     enabled: params.enabled !== false,
-    staleTime: params.isLive ? 0 : 1000 * 60 * 30,
+    staleTime: params.isLive ? 1000 * 12 : 1000 * 60 * 30,
     gcTime: 1000 * 60 * 60,
-    refetchInterval: params.isLive ? 4000 : false,
+    refetchInterval: params.isLive ? 15000 : false,
+    refetchIntervalInBackground: false,
     refetchOnWindowFocus: false,
     retry: 1,
   });
@@ -112,9 +114,10 @@ export function useProLiveTiming(
       }
       return res.json();
     },
-    staleTime: livePolling ? 0 : 1000 * 60 * 30,
+    staleTime: livePolling ? 1000 * 3 : 1000 * 60 * 30,
     gcTime: 1000 * 60 * 60,
-    refetchInterval: livePolling ? (sseConnected ? 30000 : 2500) : false,
+    refetchInterval: livePolling ? (sseConnected ? false : 30000) : false,
+    refetchIntervalInBackground: false,
     refetchOnWindowFocus: false,
     retry: 1,
   });

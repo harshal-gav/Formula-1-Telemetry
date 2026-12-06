@@ -1,0 +1,12 @@
+# Exclude local audits, GitHub workflows, LinkedIn auth/promo assets, and test artifacts from Vercel deployments
+audit-reports
+audit-reports-after
+audit-summary-*.json
+.github
+scripts
+data
+playwright-report
+test-results
+public/linkedin-logo*
+*.log
+.DS_Store

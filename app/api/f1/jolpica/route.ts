@@ -16,14 +16,14 @@ export async function GET(req: NextRequest) {
     }
 
     const ttl = normalized.includes("driverStandings") || normalized.includes("results") || normalized.includes("qualifying")
-      ? 180
-      : 600;
-    const data = await fetchJolpicaLive(normalized, ttl);
+      ? 600
+      : 1800;
+    const data = await fetchJolpicaLive(normalized, ttl, true);
 
     return NextResponse.json(data, {
       status: 200,
       headers: {
-        "Cache-Control": `public, s-maxage=${ttl}, stale-while-revalidate=900`,
+        "Cache-Control": `public, s-maxage=${ttl}, stale-while-revalidate=3600`,
       },
     });
   } catch (err: unknown) {

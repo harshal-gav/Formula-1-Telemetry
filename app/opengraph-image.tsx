@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
 
 export const runtime = "nodejs";
+export const revalidate = 604800; // Cache OG image 7 days on CDN
 
 export const alt = "Formula 1 Telemetry | Grand Prix Analytics & Telemetry Comparison";
 export const size = {

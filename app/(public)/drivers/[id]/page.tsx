@@ -23,7 +23,7 @@ import { PRO_DRIVERS, ProDriver } from "@/lib/drivers";
 import { getLiveStandingsSnapshot, matchDriverProfile } from "@/lib/api/f1-live-server";
 import { getTeamColor } from "@/lib/utils";
 
-export const revalidate = 300; // ISR every 5 mins
+export const revalidate = 21600; // ISR 6 hours to conserve Vercel ISR quota
 
 export function generateStaticParams() {
   return PRO_DRIVERS.map((d) => ({ id: d.id }));

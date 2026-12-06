@@ -28,9 +28,9 @@ export async function GET(req: NextRequest) {
       status: 200,
       headers: {
         "Cache-Control":
-          payload.sessionKey && payload.sessionName === "Race"
-            ? "no-store, no-cache, must-revalidate"
-            : "public, s-maxage=1800, stale-while-revalidate=86400",
+          payload.sessionKey && payload.sessionName.toLowerCase().includes("race")
+            ? "public, s-maxage=12, stale-while-revalidate=30"
+            : "public, s-maxage=3600, stale-while-revalidate=86400",
       },
     });
   } catch (err: any) {

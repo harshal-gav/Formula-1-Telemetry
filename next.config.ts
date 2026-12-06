@@ -15,6 +15,20 @@ const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: ["lucide-react", "recharts"],
   },
+  outputFileTracingExcludes: {
+    "*": [
+      "./audit-reports/**",
+      "./audit-reports-after/**",
+      "./scripts/**",
+      "./data/**",
+      "./.github/**",
+      "./.git/**",
+      "./public/linkedin-logo*",
+      "./node_modules/playwright/**",
+      "./node_modules/@playwright/**",
+      "./node_modules/typescript/**",
+    ],
+  },
   async redirects() {
     return [
       {
@@ -72,6 +86,15 @@ const nextConfig: NextConfig = {
           {
             key: "Cache-Control",
             value: "public, s-maxage=3600, stale-while-revalidate=86400",
+          },
+        ],
+      },
+      {
+        source: "/(sitemap\\.xml|robots\\.txt|llms\\.txt|llms-full\\.txt|manifest\\.webmanifest)",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, s-maxage=86400, stale-while-revalidate=604800",
           },
         ],
       },
