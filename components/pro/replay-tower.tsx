@@ -2,10 +2,23 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { useGP } from "@/context/gp-context";
+import { useProSession } from "@/hooks/use-pro-telemetry";
 import { PRO_DRIVERS } from "@/lib/drivers";
+import { ReplayFrame, ReplayFrameRow } from "@/lib/api/telemetry-types";
+import { formatLapTimeSec } from "@/lib/api/openf1-utils";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import {
+  ResponsiveContainer,
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+  ReferenceLine,
+} from "recharts";
 import {
   Play,
   Pause,
@@ -16,383 +29,517 @@ import {
   Flag,
   Radio,
   Search,
+  SkipBack,
+  SkipForward,
+  Loader2,
 } from "lucide-react";
 
-interface ReplayDriverRow {
-  position: number;
-  driverNumber: string;
-  driverCode: string;
-  driverName: string;
-  constructorName: string;
-  teamColor: string;
-  gapToLeader: string;
-  interval: string;
-  lastLapTime: string;
-  bestLapTime: string;
-  isFastestLap?: boolean;
-  tyreCompound: "SOFT" | "MEDIUM" | "HARD";
-  tyreAge: number;
-  pitStops: number;
-}
+const POSITION_COLORS = ["#27F4D2", "#4781D7", "#F47600", "#ED1131", "#FACC15", "#A855F7"];
 
-function formatLapTimeSec(seconds: number): string {
-  const mins = Math.floor(seconds / 60);
-  const remSec = (seconds % 60).toFixed(3);
-  return `${mins}:${remSec.padStart(6, "0")}`;
-}
+function buildProjectedReplayFrames(totalLaps: number, baseLapTime: number, round: number): ReplayFrame[] {
+  const frames: ReplayFrame[] = [];
+  const drivers = PRO_DRIVERS.slice(0, 20);
 
-function buildGridForCircuit(baseLapTime: number): ReplayDriverRow[] {
-  let cumulativeGap = 0;
+  for (let lap = 1; lap <= totalLaps; lap++) {
+    const snapshots = drivers.map((d, idx) => {
+      const pitLap = Math.max(10, Math.round(totalLaps * (0.34 + (idx % 4) * 0.05)));
+      const pitted = lap >= pitLap;
+      const stintAge = pitted ? lap - pitLap + 1 : lap;
+      const compound = idx % 3 === 0 ? (pitted ? "HARD" : "MEDIUM") : (pitted ? "MEDIUM" : "SOFT");
+      const pace = baseLapTime + d.speedOffset * -0.14 + stintAge * 0.045;
+      const cumTime = lap * (baseLapTime + d.speedOffset * -0.12) + (pitted ? 21.5 : 0) + Math.sin(lap * 0.4 + idx) * 0.8;
+      return { d, pace, cumTime, compound, stintAge, pitStops: pitted ? 1 : 0 };
+    });
 
-  return PRO_DRIVERS.map((driver, index) => {
-    const pos = index + 1;
-    const intervalNum = pos === 1 ? 0 : Number((0.8 + Math.random() * 1.6 + (pos > 8 ? 0.7 : 0)).toFixed(3));
-    cumulativeGap += intervalNum;
+    snapshots.sort((a, b) => a.cumTime - b.cumTime);
+    const leaderCum = snapshots[0].cumTime;
 
-    const driverPaceOffset = (driver.speedOffset * -0.15);
-    const lastLapSec = baseLapTime + driverPaceOffset + 0.3 + Math.random() * 0.4;
-    const bestLapSec = baseLapTime + driverPaceOffset - 0.2 - Math.random() * 0.2;
+    const rows: ReplayFrameRow[] = snapshots.map((s, idx) => {
+      const gap = idx === 0 ? 0 : Math.max(0.1, s.cumTime - leaderCum);
+      const prevGap = idx > 0 ? Math.max(0.1, s.cumTime - snapshots[idx - 1].cumTime) : 0;
+      const best = baseLapTime + s.d.speedOffset * -0.16;
 
-    const compound: "SOFT" | "MEDIUM" | "HARD" =
-      pos % 3 === 0 ? "SOFT" : pos % 2 === 0 ? "HARD" : "MEDIUM";
+      return {
+        position: idx + 1,
+        driverNumber: s.d.number,
+        code: s.d.code,
+        fullName: s.d.name,
+        teamName: s.d.constructorName,
+        teamColor: s.d.teamColor,
+        gapToLeader: idx === 0 ? "LEADER" : `+${gap.toFixed(3)}s`,
+        interval: idx === 0 ? "-" : `+${prevGap.toFixed(3)}s`,
+        gapSeconds: Number(gap.toFixed(3)),
+        lastLapTime: formatLapTimeSec(s.pace),
+        lastLapSeconds: Number(s.pace.toFixed(3)),
+        bestLapTime: formatLapTimeSec(best),
+        bestLapSeconds: Number(best.toFixed(3)),
+        isFastestLap: idx === 0 || (round % 3 === idx),
+        tyreCompound: s.compound,
+        tyreAge: s.stintAge,
+        pitStops: s.pitStops,
+        status: "RACING",
+      };
+    });
 
-    return {
-      position: pos,
-      driverNumber: String(driver.number),
-      driverCode: driver.code,
-      driverName: driver.name,
-      constructorName: driver.constructorName,
-      teamColor: driver.teamColor,
-      gapToLeader: pos === 1 ? "LEADER" : `+${cumulativeGap.toFixed(3)}`,
-      interval: pos === 1 ? "-" : `+${intervalNum.toFixed(3)}`,
-      lastLapTime: formatLapTimeSec(lastLapSec),
-      bestLapTime: formatLapTimeSec(bestLapSec),
-      isFastestLap: pos === 1,
-      tyreCompound: compound,
-      tyreAge: Math.max(3, 16 - Math.round(pos * 0.5)),
-      pitStops: pos > 14 ? 1 : 0,
-    };
-  });
+    frames.push({ lap, rows });
+  }
+
+  return frames;
 }
 
 export function ReplayTower({ totalLaps: propTotalLaps }: { totalLaps?: number }) {
   const { selectedGP } = useGP();
-  const totalLaps = propTotalLaps || selectedGP.totalLaps;
-  const [currentLap, setCurrentLap] = useState(14);
+  const [sessionType, setSessionType] = useState<string>("auto");
+  const [currentLap, setCurrentLap] = useState<number>(1);
   const [isPlaying, setIsPlaying] = useState(false);
   const [playbackSpeed, setPlaybackSpeed] = useState<1 | 2 | 4>(1);
   const [driverFilter, setDriverFilter] = useState<string>("");
 
-  // Re-generate grid whenever active Grand Prix changes
-  const [grid, setGrid] = useState<ReplayDriverRow[]>(() =>
-    buildGridForCircuit(selectedGP.baseLapTimeSeconds)
+  useEffect(() => {
+    setSessionType("auto");
+    setIsPlaying(false);
+  }, [selectedGP.id]);
+
+  const { data: sessionData, isLoading } = useProSession(
+    selectedGP.id,
+    selectedGP.round,
+    sessionType
   );
 
-  useEffect(() => {
-    setGrid(buildGridForCircuit(selectedGP.baseLapTimeSeconds));
-    setCurrentLap(Math.min(14, Math.round(selectedGP.totalLaps * 0.25)));
-    setIsPlaying(false);
-  }, [selectedGP.id, selectedGP.baseLapTimeSeconds, selectedGP.totalLaps]);
+  const hasRealFrames = (sessionData?.replayFrames?.length || 0) > 0;
+  const startedSessions = (sessionData?.availableSessions || []).filter((s) => s.started);
 
-  // Clamp current lap if user switches circuit
-  useEffect(() => {
-    if (currentLap > totalLaps) {
-      setCurrentLap(totalLaps);
+  const replayFrames = useMemo(() => {
+    if (hasRealFrames && sessionData) {
+      return sessionData.replayFrames;
     }
-  }, [totalLaps, currentLap]);
+    return buildProjectedReplayFrames(
+      propTotalLaps || selectedGP.totalLaps,
+      selectedGP.baseLapTimeSeconds,
+      selectedGP.round
+    );
+  }, [hasRealFrames, sessionData, propTotalLaps, selectedGP.totalLaps, selectedGP.baseLapTimeSeconds, selectedGP.round]);
 
-  // Playback timer loop
+  const totalLaps = replayFrames.length || propTotalLaps || selectedGP.totalLaps;
+
+  // Initialize / clamp currentLap when GP or session switches
+  useEffect(() => {
+    if (totalLaps > 0) {
+      setCurrentLap(totalLaps);
+      setIsPlaying(false);
+    }
+  }, [selectedGP.id, sessionType, totalLaps]);
+
+  // Playback loop advances currentLap cleanly — UI derives directly from replayFrames[currentLap - 1]
   useEffect(() => {
     if (!isPlaying) return;
 
-    const interval = setInterval(() => {
-      setCurrentLap((prevLap) => {
-        if (prevLap >= totalLaps) {
+    const timer = setInterval(() => {
+      setCurrentLap((prev) => {
+        if (prev >= totalLaps) {
           setIsPlaying(false);
           return totalLaps;
         }
-
-        const nextLap = prevLap + 1;
-
-        setGrid((prevGrid) =>
-          prevGrid.map((driver, index) => {
-            const age = driver.tyreAge + 1;
-            const variance = (Math.random() - 0.48) * 0.25;
-            let gapSec = index === 0 ? 0 : parseFloat(driver.gapToLeader.replace("+", "")) + variance;
-            gapSec = Math.max(0, gapSec);
-
-            const lapSec = selectedGP.baseLapTimeSeconds + (age * 0.05) + (Math.random() * 0.3);
-
-            return {
-              ...driver,
-              tyreAge: age,
-              gapToLeader: index === 0 ? "LEADER" : `+${gapSec.toFixed(3)}`,
-              lastLapTime: formatLapTimeSec(lapSec),
-            };
-          })
-        );
-
-        return nextLap;
+        return prev + 1;
       });
-    }, 2000 / playbackSpeed);
+    }, 1200 / playbackSpeed);
 
-    return () => clearInterval(interval);
-  }, [isPlaying, playbackSpeed, totalLaps, selectedGP.baseLapTimeSeconds]);
+    return () => clearInterval(timer);
+  }, [isPlaying, playbackSpeed, totalLaps]);
 
-  const togglePlay = () => setIsPlaying(!isPlaying);
-  const resetReplay = () => {
-    setIsPlaying(false);
-    setCurrentLap(1);
-    setGrid(buildGridForCircuit(selectedGP.baseLapTimeSeconds));
+  const activeFrame =
+    replayFrames.find((f) => f.lap === currentLap) ||
+    replayFrames[replayFrames.length - 1];
+
+  const displayedRows = useMemo(() => {
+    const rows = activeFrame?.rows || [];
+    if (!driverFilter) return rows;
+    const term = driverFilter.toLowerCase();
+    return rows.filter(
+      (r) =>
+        r.fullName.toLowerCase().includes(term) ||
+        r.code.toLowerCase().includes(term) ||
+        r.teamName.toLowerCase().includes(term) ||
+        String(r.driverNumber) === term
+    );
+  }, [activeFrame, driverFilter]);
+
+  // Position History Chart for top 6 finishers across all laps
+  const topContenders = useMemo(() => {
+    const finalFrame = replayFrames[replayFrames.length - 1];
+    return (finalFrame?.rows || []).slice(0, 6);
+  }, [replayFrames]);
+
+  const positionChartData = useMemo(() => {
+    const topNums = new Set(topContenders.map((r) => r.driverNumber));
+    return replayFrames.map((frame) => {
+      const point: Record<string, number> = { lap: frame.lap };
+      for (const row of frame.rows) {
+        if (topNums.has(row.driverNumber)) {
+          point[`d_${row.driverNumber}`] = row.position;
+        }
+      }
+      return point;
+    });
+  }, [replayFrames, topContenders]);
+
+  const weather = sessionData?.weather || {
+    trackTemp: selectedGP.weather.trackTemp,
+    airTemp: selectedGP.weather.airTemp,
+    humidity: 45,
+    rainfall: selectedGP.weather.rainProbability > 40 ? 1 : 0,
+    windSpeed: 2.5,
+    condition: selectedGP.weather.condition,
+    source: "circuit" as const,
   };
 
-  const isUpcoming = selectedGP.status === "upcoming";
-
-  const displayedGrid = useMemo(() => {
-    if (!driverFilter) return grid;
-    const term = driverFilter.toLowerCase();
-    return grid.filter(
-      (r) =>
-        r.driverName.toLowerCase().includes(term) ||
-        r.driverCode.toLowerCase().includes(term) ||
-        r.constructorName.toLowerCase().includes(term) ||
-        r.driverNumber === term
-    );
-  }, [grid, driverFilter]);
+  const togglePlay = () => {
+    if (!isPlaying && currentLap >= totalLaps) {
+      setCurrentLap(1);
+    }
+    setIsPlaying(!isPlaying);
+  };
 
   return (
-    <Card className="border-zinc-800 bg-carbon-900/95 shadow-2xl">
-      <CardHeader className="border-b border-zinc-800/80 pb-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-1 text-red-500 font-mono text-xs font-bold animate-pulse">
-                <Radio className="w-4 h-4" />
-                <span>{isUpcoming ? "PRE-RACE SIMULATION" : "SESSION REPLAY"}</span>
-              </div>
-              <Badge
-                variant={isUpcoming ? "racing" : "secondary"}
-                className="text-[10px] font-mono uppercase"
-              >
-                {isUpcoming ? "UPCOMING ROUND MODEL" : "SESSION ARCHIVE"}
-              </Badge>
-              <Badge variant="outline" className="text-[10px] font-mono text-zinc-400">
-                20 CARS ACTIVE
-              </Badge>
+    <div className="space-y-6">
+      {/* Position Chart Synchronized with Replay Lap Cursor */}
+      <Card className="border-zinc-800 bg-carbon-900/95 shadow-xl">
+        <CardHeader className="pb-2">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <CardTitle className="text-base font-bold text-white">
+                Lap-by-Lap Position Changes (Top 6) — Cursor @ Lap {currentLap}
+              </CardTitle>
+              <CardDescription className="text-xs text-zinc-400">
+                Scrubbing the replay slider or clicking Play updates both this track-position graph and the timing tower below.
+              </CardDescription>
             </div>
-            <CardTitle className="text-xl font-black tracking-tight text-white mt-1">
-              {isUpcoming ? "Pre-Race Simulation Tower" : "Live Timing & Replay Tower"} — {selectedGP.name}
-            </CardTitle>
-            <CardDescription className="text-xs text-zinc-400">
-              {isUpcoming
-                ? `Projected race pacing simulation for ${selectedGP.circuitName} (${selectedGP.country}). Base pace: ${formatLapTimeSec(selectedGP.baseLapTimeSeconds)}.`
-                : `Interactive session telemetry tower for ${selectedGP.circuitName} (${selectedGP.country}).`}
-            </CardDescription>
-          </div>
-
-          {/* Dynamic Circuit-Specific Weather Conditions Header */}
-          <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-xs font-mono bg-zinc-950/80 px-3 py-2 rounded-lg border border-zinc-800 shrink-0">
-            <span className="flex items-center gap-1 text-zinc-300 shrink-0">
-              <Thermometer className="w-3.5 h-3.5 text-amber-400" />
-              Track: {selectedGP.weather.trackTemp}°C
-            </span>
-            <span className="flex items-center gap-1 text-zinc-300 shrink-0">
-              <Wind className="w-3.5 h-3.5 text-cyan-400" />
-              Air: {selectedGP.weather.airTemp}°C
-            </span>
-            <span className="flex items-center gap-1 text-zinc-300 shrink-0">
-              <CloudRain className="w-3.5 h-3.5 text-blue-400" />
-              Rain: {selectedGP.weather.rainProbability}%
-            </span>
-            <span className="flex items-center gap-1 text-emerald-400 font-bold shrink-0">
-              <Flag className="w-3.5 h-3.5" />
-              {selectedGP.weather.condition}
-            </span>
-          </div>
-        </div>
-
-        {/* Notice for Upcoming Grand Prix */}
-        {isUpcoming && (
-          <div className="mt-4 p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs font-mono flex items-start gap-2.5">
-            <span className="font-bold text-amber-400 shrink-0">UPCOMING ROUND {selectedGP.round}:</span>
-            <p className="leading-relaxed">
-              The {selectedGP.name} has not started yet. Official telemetry feeds and live timing go live once cars hit the track for official practice, qualifying, and race sessions. Below is the pre-race pacing simulation based on {selectedGP.circuitName}&apos;s track characteristics and aerodynamic requirements.
-            </p>
-          </div>
-        )}
-
-        {/* Playback Control Bar & Driver Filter */}
-        <div className="flex flex-wrap items-center justify-between gap-4 pt-4 mt-2 border-t border-zinc-800/60">
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant={isPlaying ? "destructive" : "racing"}
-              size="sm"
-              onClick={togglePlay}
-              className="h-8 gap-1.5 font-mono text-xs font-bold"
-            >
-              {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
-              {isPlaying ? "PAUSE" : isUpcoming ? "RUN SIMULATION" : "REPLAY"}
-            </Button>
-
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={resetReplay}
-              className="h-8 w-8 p-0 text-zinc-400"
-              title="Reset to Lap 1"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-            </Button>
-
-            <div className="flex items-center bg-zinc-950 rounded border border-zinc-800 p-0.5">
-              {([1, 2, 4] as const).map((speed) => (
-                <button
-                  key={speed}
-                  onClick={() => setPlaybackSpeed(speed)}
-                  className={`px-2 py-0.5 text-[10px] font-mono rounded cursor-pointer ${
-                    playbackSpeed === speed
-                      ? "bg-zinc-800 text-white font-bold"
-                      : "text-zinc-500 hover:text-zinc-300"
-                  }`}
-                >
-                  {speed}x
-                </button>
+            <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono">
+              {topContenders.map((d, idx) => (
+                <span key={d.driverNumber} className="flex items-center gap-1" style={{ color: POSITION_COLORS[idx % POSITION_COLORS.length] }}>
+                  <span className="w-2 h-2 rounded-full" style={{ backgroundColor: POSITION_COLORS[idx % POSITION_COLORS.length] }} />
+                  {d.code}
+                </span>
               ))}
             </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="w-full h-56">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={positionChartData} margin={{ top: 8, right: 16, left: -16, bottom: 5 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#1e2438" />
+                <XAxis dataKey="lap" stroke="#64748b" fontSize={10} tickFormatter={(v) => `L${v}`} />
+                <YAxis
+                  stroke="#64748b"
+                  fontSize={10}
+                  reversed
+                  domain={[1, 20]}
+                  ticks={[1, 3, 5, 10, 15, 20]}
+                  tickFormatter={(v) => `P${v}`}
+                />
+                <ReferenceLine x={currentLap} stroke="#e10600" strokeWidth={2} />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: "#0b0d14",
+                    borderColor: "#27272a",
+                    borderRadius: "8px",
+                    fontSize: "11px",
+                    fontFamily: "monospace",
+                  }}
+                  labelFormatter={(lap) => `Lap ${lap}`}
+                  formatter={(val: any, name: any) => [`P${val}`, name]}
+                />
+                {topContenders.map((d, idx) => (
+                  <Line
+                    key={d.driverNumber}
+                    type="stepAfter"
+                    dataKey={`d_${d.driverNumber}`}
+                    name={d.code}
+                    stroke={POSITION_COLORS[idx % POSITION_COLORS.length]}
+                    strokeWidth={2}
+                    dot={false}
+                    connectNulls
+                  />
+                ))}
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </CardContent>
+      </Card>
 
-            {/* Quick driver search filter */}
-            <div className="relative">
-              <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+      {/* Timing Tower */}
+      <Card className="border-zinc-800 bg-carbon-900/95 shadow-2xl">
+        <CardHeader className="border-b border-zinc-800/80 pb-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-1 text-red-500 font-mono text-xs font-bold">
+                  <Radio className="w-4 h-4" />
+                  <span>{hasRealFrames ? `${sessionData?.session?.sessionName?.toUpperCase()} REPLAY` : "PRE-RACE SIMULATION"}</span>
+                </div>
+                <Badge
+                  variant={hasRealFrames ? "secondary" : "racing"}
+                  className={`text-[10px] font-mono uppercase ${
+                    hasRealFrames ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30" : ""
+                  }`}
+                >
+                  {hasRealFrames ? "OPENF1 TELEMETRY ARCHIVE" : "PROJECTED SIMULATION"}
+                </Badge>
+                <Badge variant="outline" className="text-[10px] font-mono text-zinc-400">
+                  {displayedRows.length} CARS
+                </Badge>
+              </div>
+              <CardTitle className="text-xl font-black tracking-tight text-white mt-1">
+                Timing &amp; Telemetry Replay Tower — {selectedGP.name}
+              </CardTitle>
+              <CardDescription className="text-xs text-zinc-400">
+                {selectedGP.circuitName} ({selectedGP.country}) • Lap {currentLap} of {totalLaps}
+              </CardDescription>
+            </div>
+
+            {/* Weather Conditions */}
+            <div className="flex flex-wrap items-center gap-2 sm:gap-4 text-xs font-mono bg-zinc-950/80 px-3 py-2 rounded-lg border border-zinc-800 shrink-0">
+              <span className="flex items-center gap-1 text-zinc-300 shrink-0">
+                <Thermometer className="w-3.5 h-3.5 text-amber-400" />
+                Track: {weather.trackTemp}°C
+              </span>
+              <span className="flex items-center gap-1 text-zinc-300 shrink-0">
+                <Wind className="w-3.5 h-3.5 text-cyan-400" />
+                Air: {weather.airTemp}°C
+              </span>
+              <span className="flex items-center gap-1 text-zinc-300 shrink-0">
+                <CloudRain className="w-3.5 h-3.5 text-blue-400" />
+                {weather.source === "openf1" ? `Hum: ${weather.humidity}%` : `Rain: ${selectedGP.weather.rainProbability}%`}
+              </span>
+              <span className="flex items-center gap-1 text-emerald-400 font-bold shrink-0">
+                <Flag className="w-3.5 h-3.5" />
+                {weather.condition}
+              </span>
+            </div>
+          </div>
+
+          {/* Playback Control Bar & Session Switcher */}
+          <div className="flex flex-wrap items-center justify-between gap-4 pt-4 mt-2 border-t border-zinc-800/60">
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                variant={isPlaying ? "destructive" : "racing"}
+                size="sm"
+                onClick={togglePlay}
+                className="h-8 gap-1.5 font-mono text-xs font-bold"
+              >
+                {isPlaying ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                {isPlaying ? "PAUSE" : "PLAY REPLAY"}
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setIsPlaying(false);
+                  setCurrentLap((p) => Math.max(1, p - 1));
+                }}
+                className="h-8 w-8 p-0 text-zinc-300"
+                title="Previous Lap"
+              >
+                <SkipBack className="w-3.5 h-3.5" />
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setIsPlaying(false);
+                  setCurrentLap((p) => Math.min(totalLaps, p + 1));
+                }}
+                className="h-8 w-8 p-0 text-zinc-300"
+                title="Next Lap"
+              >
+                <SkipForward className="w-3.5 h-3.5" />
+              </Button>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setIsPlaying(false);
+                  setCurrentLap(1);
+                }}
+                className="h-8 w-8 p-0 text-zinc-400"
+                title="Reset to Lap 1"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+              </Button>
+
+              <div className="flex items-center bg-zinc-950 rounded border border-zinc-800 p-0.5">
+                {([1, 2, 4] as const).map((speed) => (
+                  <button
+                    key={speed}
+                    onClick={() => setPlaybackSpeed(speed)}
+                    className={`px-2 py-0.5 text-[10px] font-mono rounded cursor-pointer ${
+                      playbackSpeed === speed
+                        ? "bg-zinc-800 text-white font-bold"
+                        : "text-zinc-500 hover:text-zinc-300"
+                    }`}
+                  >
+                    {speed}x
+                  </button>
+                ))}
+              </div>
+
+              {startedSessions.length > 0 && (
+                <select
+                  aria-label="Replay session"
+                  value={sessionType}
+                  onChange={(e) => setSessionType(e.target.value)}
+                  className="bg-zinc-950 border border-zinc-800 rounded px-2 py-1 text-xs font-mono text-white cursor-pointer"
+                >
+                  <option value="auto">Auto ({sessionData?.session?.sessionName || "Best"})</option>
+                  {startedSessions.map((s) => (
+                    <option key={s.sessionKey} value={s.sessionName}>
+                      {s.sessionName}
+                    </option>
+                  ))}
+                </select>
+              )}
+
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-zinc-500 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  placeholder="Find driver / team..."
+                  value={driverFilter}
+                  onChange={(e) => setDriverFilter(e.target.value)}
+                  className="pl-8 pr-3 py-1 bg-zinc-950 border border-zinc-800 rounded text-xs font-mono text-white placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-racing-red w-36 sm:w-44"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 w-full sm:w-auto">
+              <span className="font-mono text-xs font-bold text-white shrink-0">
+                LAP {currentLap} / {totalLaps}
+              </span>
               <input
-                type="text"
-                placeholder="Find driver / team..."
-                value={driverFilter}
-                onChange={(e) => setDriverFilter(e.target.value)}
-                className="pl-8 pr-3 py-1 bg-zinc-950 border border-zinc-800 rounded text-xs font-mono text-white placeholder-zinc-500 focus:outline-none focus:ring-1 focus:ring-racing-red w-36 sm:w-48"
+                type="range"
+                min={1}
+                max={Math.max(1, totalLaps)}
+                value={currentLap}
+                onChange={(e) => {
+                  setIsPlaying(false);
+                  setCurrentLap(Number(e.target.value));
+                }}
+                className="w-full sm:w-48 accent-racing-red cursor-pointer"
               />
             </div>
           </div>
+        </CardHeader>
 
-          {/* Lap Slider & Counter */}
-          <div className="flex items-center gap-3 w-full sm:w-auto">
-            <span className="font-mono text-xs font-bold text-white shrink-0">
-              LAP {currentLap} / {totalLaps}
-            </span>
-            <input
-              type="range"
-              min={1}
-              max={totalLaps}
-              value={currentLap}
-              onChange={(e) => setCurrentLap(Number(e.target.value))}
-              className="w-full sm:w-48 accent-racing-red cursor-pointer"
-            />
-          </div>
-        </div>
-      </CardHeader>
-
-      <CardContent className="p-0">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left font-mono text-xs">
-            <thead className="bg-zinc-950/90 text-zinc-400 text-[11px] uppercase tracking-wider border-b border-zinc-800">
-              <tr>
-                <th className="py-2.5 px-3 w-12 text-center">Pos</th>
-                <th className="py-2.5 px-3">Driver</th>
-                <th className="py-2.5 px-3">Team</th>
-                <th className="py-2.5 px-3 text-right">Gap</th>
-                <th className="py-2.5 px-3 text-right">Interval</th>
-                <th className="py-2.5 px-3 text-right">Last Lap</th>
-                <th className="py-2.5 px-3 text-right">Best Lap</th>
-                <th className="py-2.5 px-3 text-center">Tyre</th>
-                <th className="py-2.5 px-3 text-center">Stops</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-zinc-800/50">
-              {displayedGrid.map((row) => (
-                <tr
-                  key={row.driverNumber}
-                  className="hover:bg-zinc-800/40 transition-colors group"
-                >
-                  {/* Position */}
-                  <td className="py-2.5 px-3 text-center font-bold text-white">
-                    <span
-                      className={`inline-block w-6 text-center ${
-                        row.position === 1
-                          ? "text-amber-400 font-extrabold"
-                          : row.position <= 3
-                          ? "text-zinc-200"
-                          : "text-zinc-400"
+        <CardContent className="p-0">
+          {isLoading ? (
+            <div className="py-20 flex items-center justify-center text-xs font-mono text-zinc-400">
+              <Loader2 className="w-4 h-4 animate-spin mr-2 text-purple-400" />
+              Reconstructing lap-by-lap race timing frames...
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left font-mono text-xs">
+                <thead className="bg-zinc-950/90 text-zinc-400 text-[11px] uppercase tracking-wider border-b border-zinc-800">
+                  <tr>
+                    <th className="py-2.5 px-3 w-12 text-center">Pos</th>
+                    <th className="py-2.5 px-3">Driver</th>
+                    <th className="py-2.5 px-3">Team</th>
+                    <th className="py-2.5 px-3 text-right">Gap</th>
+                    <th className="py-2.5 px-3 text-right">Interval</th>
+                    <th className="py-2.5 px-3 text-right">Last Lap</th>
+                    <th className="py-2.5 px-3 text-right">Best Lap</th>
+                    <th className="py-2.5 px-3 text-center">Tyre</th>
+                    <th className="py-2.5 px-3 text-center">Stops</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-800/50">
+                  {displayedRows.map((row) => (
+                    <tr
+                      key={row.driverNumber}
+                      className={`hover:bg-zinc-800/40 transition-colors ${
+                        row.status === "RETIRED" ? "opacity-55" : ""
                       }`}
                     >
-                      {row.position}
-                    </span>
-                  </td>
+                      <td className="py-2.5 px-3 text-center font-bold text-white">
+                        <span
+                          className={`inline-block w-6 text-center ${
+                            row.position === 1
+                              ? "text-amber-400 font-extrabold"
+                              : row.position <= 3
+                              ? "text-zinc-200"
+                              : "text-zinc-400"
+                          }`}
+                        >
+                          {row.position}
+                        </span>
+                      </td>
 
-                  {/* Driver Name & Color Bar */}
-                  <td className="py-2.5 px-3">
-                    <div className="flex items-center gap-2">
-                      <span
-                        className="w-1 h-4 rounded-full"
-                        style={{ backgroundColor: row.teamColor }}
-                      />
-                      <span className="font-bold text-white tracking-wide">
-                        {row.driverCode}
-                      </span>
-                      <span className="text-zinc-400 hidden sm:inline text-[11px]">
-                        {row.driverName}
-                      </span>
-                    </div>
-                  </td>
+                      <td className="py-2.5 px-3">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="w-1 h-4 rounded-full"
+                            style={{ backgroundColor: row.teamColor }}
+                          />
+                          <span className="font-bold text-white tracking-wide">
+                            {row.code}
+                          </span>
+                          <span className="text-zinc-400 hidden sm:inline text-[11px]">
+                            #{row.driverNumber} {row.fullName}
+                          </span>
+                        </div>
+                      </td>
 
-                  {/* Team */}
-                  <td className="py-2.5 px-3 text-zinc-400 text-[11px]">{row.constructorName}</td>
+                      <td className="py-2.5 px-3 text-zinc-400 text-[11px]">{row.teamName}</td>
 
-                  {/* Gap to Leader */}
-                  <td className="py-2.5 px-3 text-right text-zinc-200 font-bold">
-                    {row.gapToLeader}
-                  </td>
+                      <td className="py-2.5 px-3 text-right text-zinc-200 font-bold">
+                        {row.gapToLeader}
+                      </td>
 
-                  {/* Interval */}
-                  <td className="py-2.5 px-3 text-right text-zinc-400">{row.interval}</td>
+                      <td className="py-2.5 px-3 text-right text-zinc-400">{row.interval}</td>
 
-                  {/* Last Lap Time */}
-                  <td className="py-2.5 px-3 text-right text-zinc-300">{row.lastLapTime}</td>
+                      <td className="py-2.5 px-3 text-right text-zinc-300">{row.lastLapTime}</td>
 
-                  {/* Best Lap */}
-                  <td className="py-2.5 px-3 text-right">
-                    <span
-                      className={
-                        row.isFastestLap
-                          ? "text-purple-400 font-bold underline decoration-purple-500/60"
-                          : "text-zinc-400"
-                      }
-                    >
-                      {row.bestLapTime}
-                    </span>
-                  </td>
+                      <td className="py-2.5 px-3 text-right">
+                        <span
+                          className={
+                            row.isFastestLap
+                              ? "text-purple-400 font-bold underline decoration-purple-500/60"
+                              : "text-zinc-400"
+                          }
+                        >
+                          {row.bestLapTime}
+                        </span>
+                      </td>
 
-                  {/* Tyre Compound Badge */}
-                  <td className="py-2.5 px-3 text-center">
-                    <span
-                      className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                        row.tyreCompound === "SOFT"
-                          ? "bg-red-600/20 text-red-400 border border-red-500/30"
-                          : row.tyreCompound === "MEDIUM"
-                          ? "bg-amber-400/20 text-amber-300 border border-amber-400/30"
-                          : "bg-zinc-200/20 text-zinc-200 border border-zinc-200/30"
-                      }`}
-                    >
-                      {row.tyreCompound[0]} ({row.tyreAge}L)
-                    </span>
-                  </td>
+                      <td className="py-2.5 px-3 text-center">
+                        <span
+                          className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold ${
+                            row.tyreCompound === "SOFT"
+                              ? "bg-red-600/20 text-red-400 border border-red-500/30"
+                              : row.tyreCompound === "MEDIUM"
+                              ? "bg-amber-400/20 text-amber-300 border border-amber-400/30"
+                              : row.tyreCompound === "INTERMEDIATE"
+                              ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                              : "bg-zinc-200/20 text-zinc-200 border border-zinc-200/30"
+                          }`}
+                        >
+                          {row.tyreCompound[0]} ({row.tyreAge}L)
+                        </span>
+                      </td>
 
-                  {/* Pit Stops */}
-                  <td className="py-2.5 px-3 text-center text-zinc-400">{row.pitStops}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </CardContent>
-    </Card>
+                      <td className="py-2.5 px-3 text-center text-zinc-400">{row.pitStops}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
   );
 }

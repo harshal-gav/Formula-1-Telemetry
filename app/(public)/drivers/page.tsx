@@ -33,7 +33,7 @@ const DRIVER_FAQS = [
   {
     question: "Who are the top drivers in the 2026 Formula 1 World Championship?",
     answer:
-      "The 2026 championship battle is led by Andrea Kimi Antonelli (#12, Mercedes), Max Verstappen (#1, Red Bull Racing), George Russell (#63, Mercedes), Lewis Hamilton (#44, Ferrari), and Charles Leclerc (#16, Ferrari), across the active 25-driver championship roster.",
+      "The 2026 championship battle is led by Andrea Kimi Antonelli (#12, Mercedes), Max Verstappen (#3, Red Bull Racing), George Russell (#63, Mercedes), Lewis Hamilton (#44, Ferrari), Lando Norris (#1, McLaren), and Charles Leclerc (#16, Ferrari), across the active 25-driver championship roster.",
   },
   {
     question: "How is driver telemetry pace offset calculated?",

@@ -44,17 +44,19 @@ export interface PredictionResult {
   keyFactors: string[];
 }
 
-// Constructor baseline pace multipliers
+// Constructor baseline pace multipliers (2026 season form)
 const CONSTRUCTOR_PACE_WEIGHTS: Record<string, number> = {
-  mclaren: 1.15,
-  ferrari: 1.13,
-  red_bull: 1.14,
-  mercedes: 1.08,
-  aston_martin: 0.96,
-  haas: 0.93,
-  alpine: 0.92,
-  williams: 0.91,
-  rb: 0.92,
+  mercedes: 1.16,
+  mclaren: 1.14,
+  red_bull: 1.13,
+  ferrari: 1.12,
+  rb: 0.95,
+  alpine: 0.93,
+  haas: 0.92,
+  audi: 0.90,
+  williams: 0.90,
+  aston_martin: 0.89,
+  cadillac: 0.85,
   sauber: 0.85,
 };
 

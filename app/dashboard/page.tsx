@@ -561,6 +561,11 @@ export default function DashboardPage() {
         </div>
 
         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 sm:gap-3">
+          <Link href="/pro/live-timing">
+            <Button variant="racing" size="sm" className="text-xs">
+              Live Timing
+            </Button>
+          </Link>
           <Link href="/pro/telemetry">
             <Button variant="secondary" size="sm" className="text-xs">
               Telemetry Trace

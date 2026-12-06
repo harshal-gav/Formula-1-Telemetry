@@ -11,6 +11,7 @@ import {
   Radio,
   Sparkles,
   LayoutGrid,
+  Tv,
 } from "lucide-react";
 
 export default function ProLayout({ children }: { children: React.ReactNode }) {
@@ -18,6 +19,7 @@ export default function ProLayout({ children }: { children: React.ReactNode }) {
 
   const proNavItems = [
     { href: "/pro", label: "Overview", icon: LayoutGrid, exact: true },
+    { href: "/pro/live-timing", label: "Live Timing", icon: Tv },
     { href: "/pro/telemetry", label: "Telemetry Trace", icon: Activity },
     { href: "/pro/laps", label: "Lap Charts", icon: BarChart2 },
     { href: "/pro/strategy", label: "Tyre Strategy", icon: Disc3 },

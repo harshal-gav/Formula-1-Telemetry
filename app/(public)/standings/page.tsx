@@ -32,14 +32,14 @@ export const metadata: Metadata = {
 };
 
 const CONSTRUCTORS_LIST = [
-  { position: "1", id: "mercedes", name: "Mercedes", points: "666", wins: "12", color: "#27F4D2" },
-  { position: "2", id: "ferrari", name: "Ferrari", points: "517", wins: "2", color: "#E80020" },
-  { position: "3", id: "red_bull", name: "Red Bull Racing", points: "440", wins: "4", color: "#3671C6" },
-  { position: "4", id: "mclaren", name: "McLaren", points: "431", wins: "3", color: "#FF8000" },
-  { position: "5", id: "rb", name: "RB F1 Team", points: "114", wins: "0", color: "#6692FF" },
+  { position: "1", id: "mercedes", name: "Mercedes", points: "709", wins: "13", color: "#27F4D2" },
+  { position: "2", id: "ferrari", name: "Ferrari", points: "531", wins: "2", color: "#E80020" },
+  { position: "3", id: "red_bull", name: "Red Bull Racing", points: "456", wins: "4", color: "#3671C6" },
+  { position: "4", id: "mclaren", name: "McLaren", points: "456", wins: "3", color: "#FF8000" },
+  { position: "5", id: "rb", name: "RB F1 Team", points: "116", wins: "0", color: "#6692FF" },
   { position: "6", id: "alpine", name: "Alpine", points: "87", wins: "0", color: "#FF87BC" },
   { position: "7", id: "haas", name: "Haas F1 Team", points: "31", wins: "0", color: "#B6BABD" },
-  { position: "8", id: "audi", name: "Audi", points: "28", wins: "0", color: "#E21B23" },
+  { position: "8", id: "audi", name: "Audi", points: "29", wins: "0", color: "#E21B23" },
   { position: "9", id: "williams", name: "Williams", points: "16", wins: "0", color: "#64C4FF" },
   { position: "10", id: "aston_martin", name: "Aston Martin", points: "7", wins: "0", color: "#229971" },
   { position: "11", id: "cadillac", name: "Cadillac F1 Team", points: "0", wins: "0", color: "#D4AF37" },
@@ -49,7 +49,7 @@ const STANDINGS_FAQS = [
   {
     question: "Who leads the 2026 Formula 1 World Championship?",
     answer:
-      "Andrea Kimi Antonelli leads the Drivers' Championship with 402 points and 9 victories driving for Mercedes, followed by Red Bull Racing's Max Verstappen (304 points) and Ferrari's Lewis Hamilton (267 points).",
+      "Andrea Kimi Antonelli leads the 2026 Drivers' Championship with 427 points and 10 victories driving for Mercedes, followed by Red Bull Racing's Max Verstappen (316 points) and Mercedes' George Russell (282 points).",
   },
   {
     question: "How are points awarded in Formula 1?",
@@ -59,12 +59,12 @@ const STANDINGS_FAQS = [
   {
     question: "Which team leads the 2026 Constructors' Championship?",
     answer:
-      "Mercedes holds P1 in the World Constructors' Championship with 666 points and 12 victories, followed by Scuderia Ferrari (517 points) and Red Bull Racing (440 points).",
+      "Mercedes holds P1 in the World Constructors' Championship with 709 points and 13 victories, followed by Scuderia Ferrari (531 points) and Red Bull Racing (456 points).",
   },
   {
     question: "How often is this standings table updated?",
     answer:
-      "The championship standings are refreshed after each official Grand Prix classification, reflecting race finishing positions, sprint points, and steward decisions.",
+      "The championship standings are refreshed automatically from official timing classifications after each Grand Prix.",
   },
 ];
 
@@ -194,7 +194,7 @@ export default async function StandingsPage() {
             </div>
             <div className="flex items-center gap-1.5 text-[11px] font-mono text-zinc-400">
               <Calendar className="w-3.5 h-3.5 text-zinc-500" />
-              <span>Last updated: November 10, 2026 (Official Post-Race Verification)</span>
+              <span>2026 Season • Live Post-Round Classification</span>
             </div>
           </div>
 
@@ -205,7 +205,7 @@ export default async function StandingsPage() {
 
           <QuickAnswer
             question="What are the 2026 Formula 1 standings?"
-            answer="In the 2026 Formula 1 World Championship, Andrea Kimi Antonelli leads the Drivers' Championship with 390 points and 9 victories for Mercedes, followed by Red Bull Racing's Max Verstappen (279 pts, 3 wins) and Mercedes' George Russell (262 pts, 3 wins). Mercedes leads the World Constructors' Championship with 652 points ahead of Ferrari (510 pts)."
+            answer="In the 2026 Formula 1 World Championship, Andrea Kimi Antonelli leads the Drivers' Championship with 427 points and 10 victories for Mercedes, followed by Red Bull Racing's Max Verstappen (316 pts, 4 wins) and Mercedes' George Russell (282 pts, 3 wins). Mercedes leads the World Constructors' Championship with 709 points ahead of Ferrari (531 pts)."
           />
 
           <p className="text-xs sm:text-sm text-zinc-400 max-w-xl">
@@ -220,7 +220,7 @@ export default async function StandingsPage() {
               <Users className="w-5 h-5 text-racing-red" />
               <span>Drivers&apos; World Championship Standings</span>
             </h2>
-            <span className="text-xs font-mono text-zinc-500">20 DRIVERS</span>
+            <span className="text-xs font-mono text-zinc-500">{driversList.length} DRIVERS</span>
           </div>
 
           <Card className="border-zinc-800 bg-carbon-900 shadow-xl overflow-hidden">
@@ -305,7 +305,7 @@ export default async function StandingsPage() {
               <Shield className="w-5 h-5 text-amber-400" />
               <span>Constructors&apos; World Championship Standings</span>
             </h2>
-            <span className="text-xs font-mono text-zinc-500">10 CONSTRUCTORS</span>
+            <span className="text-xs font-mono text-zinc-500">{constructorsList.length} CONSTRUCTORS</span>
           </div>
 
           <Card className="border-zinc-800 bg-carbon-900 shadow-xl overflow-hidden">

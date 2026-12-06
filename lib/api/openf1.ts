@@ -104,7 +104,7 @@ export const openf1 = {
       const sessions = await fetchOpenF1<OpenF1Session[]>(`/sessions?session_name=Race&year=${currentYear}`, 30);
       if (sessions && sessions.length > 0) return sessions[sessions.length - 1];
     } catch {}
-    const fallbackSessions = await fetchOpenF1<OpenF1Session[]>(`/sessions?session_name=Race&year=2024`, 30);
+    const fallbackSessions = await fetchOpenF1<OpenF1Session[]>(`/sessions?session_name=Race&year=2026`, 30);
     return fallbackSessions.length > 0 ? fallbackSessions[fallbackSessions.length - 1] : null;
   },
 

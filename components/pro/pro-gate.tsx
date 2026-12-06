@@ -29,8 +29,23 @@ export function ProGate({
   const { isPro, loading: subLoading } = useSubscription();
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  // Avoid flashing the upgrade paywall while an authenticated user's subscription record is loading
+  if (authLoading || (user && subLoading)) {
+    return (
+      <div className="w-full rounded-2xl border border-zinc-800 bg-carbon-900/90 p-8 space-y-4 animate-pulse">
+        <div className="h-6 w-48 bg-zinc-800 rounded" />
+        <div className="h-80 w-full bg-zinc-950/60 rounded-xl border border-zinc-800/60 flex items-center justify-center">
+          <span className="text-xs font-mono text-zinc-400 flex items-center gap-2">
+            <Loader2 className="w-4 h-4 animate-spin text-racing-red" />
+            Verifying Pro membership...
+          </span>
+        </div>
+      </div>
+    );
+  }
+
   // If user has confirmed active Pro subscription, render live Pro tool
-  if (!authLoading && !subLoading && isPro) {
+  if (isPro) {
     return <>{children}</>;
   }
 

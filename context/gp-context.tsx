@@ -2,9 +2,9 @@
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
 import {
-  GRAND_PRIX_LIST,
   GrandPrixCircuit,
   getDynamicGrandPrixList,
+  findCurrentLiveGrandPrix,
   findNextUpcomingGrandPrix,
   findLatestCompletedGrandPrix,
 } from "@/lib/grand-prix";
@@ -15,10 +15,11 @@ interface GPContextType {
   allGPs: GrandPrixCircuit[];
 }
 
-const initialGPs = getDynamicGrandPrixList();
+const initialGPs = getDynamicGrandPrixList().filter((gp) => gp.round > 0);
 const defaultInitialGP =
-  findNextUpcomingGrandPrix(initialGPs) ||
+  findCurrentLiveGrandPrix(initialGPs) ||
   findLatestCompletedGrandPrix(initialGPs) ||
+  findNextUpcomingGrandPrix(initialGPs) ||
   initialGPs[0];
 
 const GPContext = createContext<GPContextType>({
@@ -32,14 +33,21 @@ export function GPProvider({ children }: { children: ReactNode }) {
   const [selectedGPId, setSelectedGPIdState] = useState<string>(defaultInitialGP.id);
 
   useEffect(() => {
-    // Re-evaluate dynamic statuses on mount in browser
-    const dynamic = getDynamicGrandPrixList();
+    // Re-evaluate dynamic 2026 championship statuses on mount in browser
+    const dynamic = getDynamicGrandPrixList().filter((gp) => gp.round > 0);
     setAllGPs(dynamic);
 
     if (typeof window !== "undefined") {
       const saved = localStorage.getItem("f1_selected_gp") || localStorage.getItem("apex_selected_gp");
       if (saved && dynamic.some((gp) => gp.id === saved)) {
         setSelectedGPIdState(saved);
+      } else {
+        const latest =
+          findCurrentLiveGrandPrix(dynamic) ||
+          findLatestCompletedGrandPrix(dynamic) ||
+          findNextUpcomingGrandPrix(dynamic) ||
+          dynamic[0];
+        if (latest) setSelectedGPIdState(latest.id);
       }
     }
   }, []);

@@ -780,7 +780,7 @@ export const GRAND_PRIX_LIST: GrandPrixCircuit[] = [
     topSpeedTrapKmH: 341.2,
     drsZones: 1,
     description: "Flowing medium-high speed curves placing monumental lateral loads on tyre sidewalls under the desert floodlights.",
-    status: "upcoming",
+    status: "completed",
     turns: 16,
     fullThrottlePercent: 65,
     heavyBrakingZones: 2,
@@ -789,6 +789,14 @@ export const GRAND_PRIX_LIST: GrandPrixCircuit[] = [
     pitLaneDeltaSeconds: 24.0,
     weather: { trackTemp: 29, airTemp: 24, rainProbability: 0, condition: "NIGHT / BREEZY" },
     lapRecord: { time: "1:23.196", driver: "M. Verstappen", year: 2021 },
+    result: {
+      winner: "Andrea Kimi Antonelli",
+      team: "Mercedes",
+      winningTime: "1:23:58.209",
+      p2: "George Russell (Mercedes)",
+      p3: "Oscar Piastri (McLaren)",
+      fastestLap: "Andrea Kimi Antonelli (1:25.407)",
+    },
   },
   {
     id: "yas_marina",

@@ -271,7 +271,7 @@ export default function LandingPage() {
               <h2 className="text-2xl sm:text-3xl font-extrabold text-white">Circuit Telemetry Benchmarks</h2>
             </div>
             <Link href="/circuits" className="text-xs font-mono text-racing-red hover:underline flex items-center gap-1">
-              View all 24 circuits <ArrowRight className="w-3.5 h-3.5" />
+              View all 23 circuits <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 

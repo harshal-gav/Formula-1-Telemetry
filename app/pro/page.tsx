@@ -12,11 +12,19 @@ import {
   Radio,
   Sparkles,
   ArrowRight,
-  ShieldAlert,
+  Tv,
 } from "lucide-react";
 
 export default function ProDashboardHub() {
   const proModules = [
+    {
+      title: "Pitwall Live Timing & Track Map",
+      description: "Full timing tower with purple/green/yellow mini-sectors, GPS circuit map, FIA race control, driver radio & live ECU comparison.",
+      href: "/pro/live-timing",
+      icon: Tv,
+      badge: "PITWALL CONSOLE",
+      color: "text-racing-red",
+    },
     {
       title: "Fastest Lap Telemetry Trace",
       description: "Dual-driver speed, throttle %, brake pressure, and gear comparison traces over single flying laps.",
