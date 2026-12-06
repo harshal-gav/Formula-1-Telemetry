@@ -10,6 +10,7 @@ export default function robots(): MetadataRoute.Robots {
         allow: ["/", "/api/feed/results", "/llms.txt", "/llms-full.txt"],
         disallow: [
           "/api/dodo/",
+          "/api/linkedin/",
           "/api/telemetry/",
           "/api/f1/",
           "/account",
@@ -33,6 +34,7 @@ export default function robots(): MetadataRoute.Robots {
         allow: ["/", "/api/feed/results", "/llms.txt", "/llms-full.txt"],
         disallow: [
           "/api/dodo/",
+          "/api/linkedin/",
           "/api/telemetry/",
           "/api/f1/",
           "/account",
