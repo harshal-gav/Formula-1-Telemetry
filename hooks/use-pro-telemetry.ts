@@ -32,8 +32,9 @@ export function useProSession(
       }
       return res.json();
     },
-    staleTime: 1000 * 60 * 30,
+    staleTime: (query) => (query.state.data?.session?.isLive ? 0 : 1000 * 60 * 30),
     gcTime: 1000 * 60 * 60,
+    refetchInterval: (query) => (query.state.data?.session?.isLive ? 3000 : false),
     refetchOnWindowFocus: false,
     retry: 1,
   });
@@ -48,6 +49,7 @@ export function useProTelemetryTrace(params: {
   lap1?: number;
   lap2?: number;
   enabled?: boolean;
+  isLive?: boolean;
 }) {
   return useQuery<ProTracePayload>({
     queryKey: [
@@ -79,8 +81,9 @@ export function useProTelemetryTrace(params: {
       return res.json();
     },
     enabled: params.enabled !== false,
-    staleTime: 1000 * 60 * 30,
+    staleTime: params.isLive ? 0 : 1000 * 60 * 30,
     gcTime: 1000 * 60 * 60,
+    refetchInterval: params.isLive ? 4000 : false,
     refetchOnWindowFocus: false,
     retry: 1,
   });
@@ -90,7 +93,8 @@ export function useProLiveTiming(
   gpId: string,
   round?: number,
   sessionType = "auto",
-  livePolling = false
+  livePolling = false,
+  sseConnected = false
 ) {
   return useQuery<ProLiveTimingPayload>({
     queryKey: ["pro", "live", gpId, round ?? 0, sessionType],
@@ -108,9 +112,9 @@ export function useProLiveTiming(
       }
       return res.json();
     },
-    staleTime: livePolling ? 1000 * 10 : 1000 * 60 * 30,
+    staleTime: livePolling ? 0 : 1000 * 60 * 30,
     gcTime: 1000 * 60 * 60,
-    refetchInterval: livePolling ? 1000 * 8 : false,
+    refetchInterval: livePolling ? (sseConnected ? 30000 : 2500) : false,
     refetchOnWindowFocus: false,
     retry: 1,
   });

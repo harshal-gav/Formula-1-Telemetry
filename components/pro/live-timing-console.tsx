@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useMemo, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useGP } from "@/context/gp-context";
 import {
   useProLiveTiming,
@@ -9,6 +10,7 @@ import {
 } from "@/hooks/use-pro-telemetry";
 import {
   LiveTimingRow,
+  ProLiveTimingPayload,
   SectorStatus,
   SegmentColor,
   TrackMapPoint,
@@ -134,10 +136,29 @@ function buildSectorPaths(points: TrackMapPoint[]) {
   };
 }
 
+function sampleTrackPointAtProgress(
+  points: TrackMapPoint[],
+  progress: number
+): { x: number; y: number } {
+  if (points.length === 0) return { x: 500, y: 300 };
+  if (points.length === 1) return { x: points[0].x, y: points[0].y };
+  const norm = ((progress % 1) + 1) % 1;
+  const exact = norm * points.length;
+  const idx0 = Math.floor(exact) % points.length;
+  const idx1 = (idx0 + 1) % points.length;
+  const frac = exact - Math.floor(exact);
+  return {
+    x: points[idx0].x + (points[idx1].x - points[idx0].x) * frac,
+    y: points[idx0].y + (points[idx1].y - points[idx0].y) * frac,
+  };
+}
+
 export function LiveTimingConsole() {
   const { selectedGP } = useGP();
+  const queryClient = useQueryClient();
   const [sessionType, setSessionType] = useState<string>("auto");
   const [livePolling, setLivePolling] = useState<boolean>(false);
+  const [sseConnected, setSseConnected] = useState<boolean>(false);
   const [currentLap, setCurrentLap] = useState<number>(1);
   const [isPlaying, setIsPlaying] = useState<boolean>(false);
   const [playbackSpeed, setPlaybackSpeed] = useState<1 | 2 | 4>(1);
@@ -148,6 +169,11 @@ export function LiveTimingConsole() {
   const [showAllMapCars, setShowAllMapCars] = useState<boolean>(true);
   const [playingRadioUrl, setPlayingRadioUrl] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const carGroupRefs = useRef<Map<number, SVGGElement>>(new Map());
+  const renderedProgRef = useRef<Map<number, number>>(new Map());
+  const animTargetsRef = useRef<
+    Map<number, { progress: number; lapSec: number; receivedAtMs: number }>
+  >(new Map());
 
   useEffect(() => {
     setSessionType("auto");
@@ -163,26 +189,95 @@ export function LiveTimingConsole() {
     selectedGP.id,
     selectedGP.round,
     sessionType,
-    livePolling
+    livePolling,
+    sseConnected
   );
 
   const isLiveNow = Boolean(liveData?.session?.isLive);
 
-  // Automatically enable 8s polling only when watching a live session
+  // Automatically enable live streaming when watching an active session
   useEffect(() => {
     setLivePolling(isLiveNow);
+    if (!isLiveNow) setSseConnected(false);
   }, [isLiveNow]);
+
+  // Real-time Server-Sent Events push stream (zero polling lag)
+  useEffect(() => {
+    const canStream =
+      isLiveNow &&
+      livePolling &&
+      (sessionType === "auto" || sessionType.toLowerCase() === "race");
+    if (!canStream) {
+      setSseConnected(false);
+      return;
+    }
+
+    const qKey = ["pro", "live", selectedGP.id, selectedGP.round ?? 0, sessionType] as const;
+    const url = `/api/telemetry/live/stream?gpId=${encodeURIComponent(selectedGP.id)}&round=${selectedGP.round}`;
+    const es = new EventSource(url);
+
+    es.onopen = () => setSseConnected(true);
+    es.onmessage = (evt) => {
+      try {
+        const delta = JSON.parse(evt.data);
+        if (!delta?.latestFrame) return;
+        setSseConnected(true);
+
+        const recvAt = Date.now();
+        for (const r of delta.latestFrame.rows as LiveTimingRow[]) {
+          animTargetsRef.current.set(r.driverNumber, {
+            progress: r.trackProgress,
+            lapSec: Math.max(65, r.lastLapSeconds || selectedGP.baseLapTimeSeconds || 86),
+            receivedAtMs: recvAt,
+          });
+        }
+
+        queryClient.setQueryData<ProLiveTimingPayload>(qKey, (prev) => {
+          if (!prev) return prev;
+          const nextFrames = [...prev.frames];
+          const existingIdx = nextFrames.findIndex((f) => f.lap === delta.latestFrame.lap);
+          if (existingIdx >= 0) {
+            nextFrames[existingIdx] = delta.latestFrame;
+          } else {
+            nextFrames.push(delta.latestFrame);
+          }
+          return {
+            ...prev,
+            session: delta.session || prev.session,
+            totalLaps: delta.totalLaps ?? prev.totalLaps,
+            weather: delta.weather || prev.weather,
+            frames: nextFrames,
+            raceControl: delta.raceControl ?? prev.raceControl,
+            teamRadio: delta.teamRadio ?? prev.teamRadio,
+            pitStops: delta.pitStops ?? prev.pitStops,
+            overallBest: delta.overallBest ?? prev.overallBest,
+          };
+        });
+      } catch {
+        // Ignore malformed SSE packet
+      }
+    };
+    es.onerror = () => {
+      setSseConnected(false);
+    };
+
+    return () => {
+      es.close();
+      setSseConnected(false);
+    };
+  }, [isLiveNow, livePolling, selectedGP.id, selectedGP.round, selectedGP.baseLapTimeSeconds, sessionType, queryClient]);
   const isRealOpenF1 = liveData?.mode === "openf1";
   const frames = liveData?.frames || [];
   const totalLaps = frames.length || liveData?.totalLaps || selectedGP.totalLaps;
   const startedSessions = (liveData?.availableSessions || []).filter((s) => s.started);
+  const latestFrameLap = frames[frames.length - 1]?.lap ?? 1;
 
   // Snap to latest lap whenever session/GP switches or live polling updates
   useEffect(() => {
-    if (frames.length > 0) {
-      setCurrentLap(frames[frames.length - 1].lap);
+    if (!isPlaying && frames.length > 0) {
+      setCurrentLap(latestFrameLap);
     }
-  }, [selectedGP.id, sessionType, frames.length]);
+  }, [selectedGP.id, sessionType, latestFrameLap, frames.length, isPlaying]);
 
   // Playback loop
   useEffect(() => {
@@ -227,6 +322,7 @@ export function LiveTimingConsole() {
     sessionKey: liveData?.session?.sessionKey,
     driver1: focusedDriver?.driverNumber,
     driver2: referenceLeader?.driverNumber,
+    isLive: isLiveNow,
     enabled: Boolean(
       liveData &&
         focusedDriver &&
@@ -255,26 +351,75 @@ export function LiveTimingConsole() {
   const trackPoints = liveData?.trackMap?.points || [];
   const trackPaths = useMemo(() => buildSectorPaths(trackPoints), [trackPoints]);
 
-  // Compute map coordinates for each car
+  // Seed smooth car interpolation targets whenever live frame updates
+  useEffect(() => {
+    const latestFrame = frames[frames.length - 1];
+    if (!latestFrame) return;
+    const nowMs = Date.now();
+    for (const r of latestFrame.rows) {
+      animTargetsRef.current.set(r.driverNumber, {
+        progress: r.trackProgress,
+        lapSec: Math.max(65, r.lastLapSeconds || selectedGP.baseLapTimeSeconds || 86),
+        receivedAtMs: nowMs,
+      });
+    }
+  }, [frames, selectedGP.baseLapTimeSeconds]);
+
+  // 60fps requestAnimationFrame polyline follower (smooth curve tracking, zero chord-cutting lag)
+  useEffect(() => {
+    const activeAnimating =
+      isLiveNow &&
+      !isPlaying &&
+      currentLap === latestFrameLap &&
+      trackPoints.length >= 3;
+    if (!activeAnimating) return;
+
+    let rafId = 0;
+    let lastTick = performance.now();
+
+    const animate = (nowRaf: number) => {
+      const dt = Math.min(0.1, Math.max(0.001, (nowRaf - lastTick) / 1000));
+      lastTick = nowRaf;
+      const nowWall = Date.now();
+
+      for (const [drvNum, el] of carGroupRefs.current.entries()) {
+        const target = animTargetsRef.current.get(drvNum);
+        if (!target) continue;
+        const elapsedSinceServer = Math.min(3.5, Math.max(0, (nowWall - target.receivedAtMs) / 1000));
+        const predicted = (target.progress + elapsedSinceServer / target.lapSec) % 1;
+        const cur = renderedProgRef.current.get(drvNum) ?? predicted;
+        const diff = ((predicted - cur + 1.5) % 1) - 0.5;
+        const next = (cur + diff * Math.min(1, dt * 8.0) + 1) % 1;
+        renderedProgRef.current.set(drvNum, next);
+        const pt = sampleTrackPointAtProgress(trackPoints, next);
+        el.setAttribute("transform", `translate(${pt.x.toFixed(1)}, ${pt.y.toFixed(1)})`);
+      }
+
+      rafId = requestAnimationFrame(animate);
+    };
+
+    rafId = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(rafId);
+  }, [isLiveNow, isPlaying, currentLap, latestFrameLap, trackPoints]);
+
+  // Compute initial/replay map coordinates for each car
   const mapCars = useMemo(() => {
     const list = showAllMapCars ? allRows : allRows.slice(0, 10);
     return list
       .filter((r) => r.status === "RACING")
       .map((row) => {
-        if (isLiveNow && row.liveXY) {
+        if (isLiveNow && row.liveXY && (isPlaying || currentLap !== latestFrameLap)) {
           return { row, x: row.liveXY.x, y: row.liveXY.y };
         }
-        if (trackPoints.length === 0) return null;
-        const normalized = ((row.trackProgress % 1) + 1) % 1;
-        const idx = Math.min(
-          trackPoints.length - 1,
-          Math.max(0, Math.floor(normalized * (trackPoints.length - 1)))
-        );
-        const pt = trackPoints[idx];
-        return { row, x: pt.x, y: pt.y };
+        if (trackPoints.length > 0) {
+          const pt = sampleTrackPointAtProgress(trackPoints, row.trackProgress);
+          return { row, x: pt.x, y: pt.y };
+        }
+        if (row.liveXY) return { row, x: row.liveXY.x, y: row.liveXY.y };
+        return null;
       })
       .filter((item): item is { row: LiveTimingRow; x: number; y: number } => Boolean(item));
-  }, [allRows, showAllMapCars, isLiveNow, trackPoints]);
+  }, [allRows, showAllMapCars, isLiveNow, isPlaying, currentLap, latestFrameLap, trackPoints]);
 
   // Filtered Race Control messages up to currentLap
   const visibleRaceControl = useMemo(() => {
@@ -375,13 +520,13 @@ export function LiveTimingConsole() {
                   }`}
                 >
                   <Radio className={`w-3 h-3 mr-1 ${livePolling ? "animate-pulse" : ""}`} />
-                  {livePolling ? "Live Poll ON" : "Live Poll OFF"}
+                  {livePolling ? (sseConnected ? "LIVE STREAM" : "Live ON") : "Live Paused"}
                 </Button>
               )}
 
-              {(isLoading || isFetching) && (
+              {(isLoading || (isFetching && !liveData && !sseConnected)) && (
                 <span className="text-[11px] font-mono text-amber-400 flex items-center gap-1">
-                  <Loader2 className="w-3 h-3 animate-spin" /> Syncing
+                  <Loader2 className="w-3 h-3 animate-spin" /> Connecting
                 </span>
               )}
             </div>
@@ -787,7 +932,9 @@ export function LiveTimingConsole() {
               <CardDescription className="text-[11px] font-mono text-zinc-400">
                 {selectedGP.circuitName} •{" "}
                 {liveData?.trackMap?.source === "openf1"
-                  ? "Official OpenF1 GPS Track Geometry"
+                  ? isLiveNow
+                    ? "Official F1 Live Track & Mini-Sector Telemetry"
+                    : "Official OpenF1 GPS Track Geometry"
                   : "Circuit Geometry"}
               </CardDescription>
             </CardHeader>
@@ -883,16 +1030,35 @@ export function LiveTimingConsole() {
                   {/* Car Position Markers */}
                   {mapCars.map(({ row, x, y }) => {
                     const isFocused = focusedDriver?.driverNumber === row.driverNumber;
+                    const isSmoothLive =
+                      isLiveNow &&
+                      !isPlaying &&
+                      currentLap === latestFrameLap &&
+                      trackPoints.length >= 3;
                     return (
                       <g
                         key={row.driverNumber}
+                        ref={(el) => {
+                          if (el) {
+                            carGroupRefs.current.set(row.driverNumber, el);
+                            if (!renderedProgRef.current.has(row.driverNumber)) {
+                              renderedProgRef.current.set(row.driverNumber, row.trackProgress);
+                            }
+                            if (!el.getAttribute("transform")) {
+                              el.setAttribute("transform", `translate(${x}, ${y})`);
+                            }
+                          } else {
+                            carGroupRefs.current.delete(row.driverNumber);
+                          }
+                        }}
+                        transform={isSmoothLive ? undefined : `translate(${x}, ${y})`}
                         onClick={() => setSelectedDriverNum(row.driverNumber)}
                         className="cursor-pointer"
                       >
                         {isFocused && (
                           <circle
-                            cx={x}
-                            cy={y}
+                            cx={0}
+                            cy={0}
                             r="22"
                             fill="none"
                             stroke="#ffffff"
@@ -901,8 +1067,8 @@ export function LiveTimingConsole() {
                           />
                         )}
                         <circle
-                          cx={x}
-                          cy={y}
+                          cx={0}
+                          cy={0}
                           r={isFocused ? "12" : "9"}
                           fill={row.teamColor}
                           stroke="#09090b"
@@ -911,8 +1077,8 @@ export function LiveTimingConsole() {
                         {(isFocused || row.position <= 5 || !showAllMapCars) && (
                           <g>
                             <rect
-                              x={x + 12}
-                              y={y - 12}
+                              x={12}
+                              y={-12}
                               width="48"
                               height="22"
                               rx="4"
@@ -922,8 +1088,8 @@ export function LiveTimingConsole() {
                               strokeWidth="1.5"
                             />
                             <text
-                              x={x + 36}
-                              y={y + 3}
+                              x={36}
+                              y={3}
                               textAnchor="middle"
                               fill="#ffffff"
                               fontSize="14"

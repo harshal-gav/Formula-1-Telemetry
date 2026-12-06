@@ -28,7 +28,7 @@ import {
   getSeasonRacesEnriched,
 } from "@/lib/api/f1-live-server";
 
-export const revalidate = 300; // ISR every 5 minutes for live weekend updates
+export const revalidate = 30; // ISR every 30 seconds for live weekend updates
 
 const CANONICAL_URL = "https://www.formula1telemetry.com";
 

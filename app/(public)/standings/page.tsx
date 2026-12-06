@@ -9,7 +9,7 @@ import { ProMarketingCard } from "@/components/pro/pro-marketing-card";
 import { getTeamColor } from "@/lib/utils";
 import { getLiveStandingsSnapshot } from "@/lib/api/f1-live-server";
 
-export const revalidate = 300; // ISR every 5 minutes
+export const revalidate = 30; // ISR every 30s during live race days
 
 const CANONICAL_URL = "https://www.formula1telemetry.com/standings";
 

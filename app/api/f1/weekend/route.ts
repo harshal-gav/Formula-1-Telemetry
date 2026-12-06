@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getSeasonRacesEnriched, getRoundLiveDetails } from "@/lib/api/f1-live-server";
+import { getSignalRWeekendSummary } from "@/lib/api/f1-signalr-live";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +10,10 @@ export async function GET() {
       await getSeasonRacesEnriched(new Date());
 
     const focusGP = liveGP || nextUpcomingGP || latestCompletedGP;
-    const focusDetails = focusGP ? await getRoundLiveDetails(focusGP, new Date()) : null;
+    const [focusDetails, liveRaceSummary] = await Promise.all([
+      focusGP ? getRoundLiveDetails(focusGP, new Date()) : Promise.resolve(null),
+      liveGP ? getSignalRWeekendSummary(liveGP).catch(() => null) : Promise.resolve(null),
+    ]);
 
     return NextResponse.json(
       {
@@ -18,12 +22,15 @@ export async function GET() {
         nextUpcomingGP,
         latestCompletedGP,
         focusDetails,
+        liveRaceSummary,
         races,
       },
       {
         status: 200,
         headers: {
-          "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+          "Cache-Control": liveRaceSummary?.isLive
+            ? "no-store, no-cache, must-revalidate"
+            : "public, s-maxage=60, stale-while-revalidate=300",
         },
       }
     );

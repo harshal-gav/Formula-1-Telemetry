@@ -81,6 +81,7 @@ export function TelemetryChart() {
     driver2: resolvedD2,
     lap1,
     lap2,
+    isLive: Boolean(sessionData?.session?.isLive),
     enabled: Boolean(sessionData),
   });
 

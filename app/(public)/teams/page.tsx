@@ -9,7 +9,7 @@ import { ProMarketingCard } from "@/components/pro/pro-marketing-card";
 import { TEAM_PROFILES, normalizeTeamSlug } from "@/lib/teams";
 import { getLiveStandingsSnapshot } from "@/lib/api/f1-live-server";
 
-export const revalidate = 300; // ISR 5 mins
+export const revalidate = 30; // ISR every 30s during live race days
 
 const CANONICAL_URL = "https://www.formula1telemetry.com/teams";
 

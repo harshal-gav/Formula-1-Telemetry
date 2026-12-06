@@ -27,7 +27,10 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(payload, {
       status: 200,
       headers: {
-        "Cache-Control": "public, s-maxage=1800, stale-while-revalidate=86400",
+        "Cache-Control":
+          payload.sessionKey && payload.sessionName === "Race"
+            ? "no-store, no-cache, must-revalidate"
+            : "public, s-maxage=1800, stale-while-revalidate=86400",
       },
     });
   } catch (err: any) {

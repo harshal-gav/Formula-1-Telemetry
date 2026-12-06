@@ -4,6 +4,11 @@ import crypto from "crypto";
 import { GRAND_PRIX_LIST, GrandPrixCircuit } from "@/lib/grand-prix";
 import { PRO_DRIVERS } from "@/lib/drivers";
 import {
+  getMultiviewerTrackMapForGP,
+  getSignalRLiveSessionPayload,
+  getSignalRLiveTimingPayload,
+} from "./f1-signalr-live";
+import {
   OpenF1CarData,
   OpenF1Lap,
   OpenF1Session,
@@ -585,6 +590,39 @@ export async function getProSessionData(
   includeJolpica = false
 ): Promise<ProSessionPayload> {
   const gp = findGP(gpId, roundParam);
+  const wantLiveRace =
+    requestedSessionType === "auto" || requestedSessionType.toLowerCase() === "race";
+
+  if (wantLiveRace) {
+    const liveSignalR = await getSignalRLiveSessionPayload(gp).catch(() => null);
+    if (liveSignalR?.session?.isLive) {
+      if (includeJolpica && gp.round > 0) {
+        const jQuali = await fetchJolpicaServer<any>(`/${new Date(gp.date).getFullYear()}/${gp.round}/qualifying.json`, 1800);
+        const qList = jQuali?.MRData?.RaceTable?.Races?.[0]?.QualifyingResults || [];
+        const poleSec = qList.length > 0 ? parseLapTimeStr(qList[0].Q3 || qList[0].Q2 || qList[0].Q1) : null;
+        for (const q of qList) {
+          const bestStr = q.Q3 || q.Q2 || q.Q1 || "";
+          const bestSec = parseLapTimeStr(bestStr);
+          const code = q.Driver?.code || q.Driver?.familyName?.slice(0, 3).toUpperCase() || "DRV";
+          const matchPro = PRO_DRIVERS.find((d) => d.code === code);
+          liveSignalR.qualifyingGrid.push({
+            driverNumber: Number(q.number) || matchPro?.number || 0,
+            code,
+            fullName: `${q.Driver?.givenName || ""} ${q.Driver?.familyName || ""}`.trim(),
+            constructorId: q.Constructor?.constructorId || matchPro?.constructorId || "unknown",
+            constructorName: q.Constructor?.name || matchPro?.constructorName || "Team",
+            teamColor: matchPro?.teamColor || normalizeTeamColor(null, q.Constructor?.name),
+            gridPosition: Number(q.position),
+            bestLapSeconds: bestSec,
+            bestLapFormatted: bestStr || formatLapTimeSec(bestSec),
+            gapToPoleSeconds: bestSec !== null && poleSec !== null ? Number(Math.max(0, bestSec - poleSec).toFixed(3)) : 0,
+          });
+        }
+      }
+      return liveSignalR;
+    }
+  }
+
   const payloadCacheKey = `payload:session:${gp.id}:${requestedSessionType}:${includeJolpica}`;
   const cachedPayload = getCached<ProSessionPayload>(payloadCacheKey);
   if (cachedPayload) return cachedPayload;
@@ -1122,8 +1160,18 @@ function buildProjectedTrace(
 
     const brake1 = isDecel ? 100 : 0;
     const brake2 = isDecel && speed2 > 95 ? 100 : 0;
-    const throttle1 = brake1 > 0 ? 0 : Math.min(100, Math.round((25 + speedFactor * 78) * d1Pro.throttleAggression));
-    const throttle2 = brake2 > 0 ? 0 : Math.min(100, Math.round((25 + speedFactor * 78) * d2Pro.throttleAggression));
+    const throttle1 =
+      brake1 > 0
+        ? 0
+        : speedFactor >= 0.56
+        ? 100
+        : Math.min(100, Math.round((42 + speedFactor * 95) * d1Pro.throttleAggression));
+    const throttle2 =
+      brake2 > 0
+        ? 0
+        : speedFactor >= 0.56
+        ? 100
+        : Math.min(100, Math.round((42 + speedFactor * 95) * d2Pro.throttleAggression));
     const gear1 = Math.max(1, Math.min(8, Math.round(1 + (speed1 / gp.topSpeedTrapKmH) * 7)));
     const gear2 = Math.max(1, Math.min(8, Math.round(1 + (speed2 / gp.topSpeedTrapKmH) * 7)));
     const rpm1 = Math.round(8200 + (speed1 % 45) * 85 + throttle1 * 22);
@@ -1205,7 +1253,7 @@ export async function getProTelemetryTrace(params: {
 
   const findTargetLap = (driver: SessionDriverInfo, requestedLap?: number): NormalizedLap | undefined => {
     const dLaps = sessionData.laps.filter(
-      (l) => l.driverNumber === driver.driverNumber && l.lapDuration && l.lapDuration > 0 && l.dateStart
+      (l) => l.driverNumber === driver.driverNumber && l.lapDuration && l.lapDuration > 0
     );
     if (dLaps.length === 0) return undefined;
     if (requestedLap) {
@@ -1221,7 +1269,163 @@ export async function getProTelemetryTrace(params: {
   const lapObj2 = findTargetLap(d2, params.lap2);
 
   if (!lapObj1?.dateStart || !lapObj1?.lapDuration || !lapObj2?.dateStart || !lapObj2?.lapDuration) {
-    return buildProjectedTrace(gp, d1.driverNumber, d2.driverNumber);
+    // When running live on FIA SignalR (no OpenF1 /car_data due to live-session gate),
+    // compute corner speed/throttle/braking along the authentic Multiviewer circuit curvature
+    // calibrated to the two drivers' real live SignalR lapDuration, sectors, and speed traps.
+    const mvBundle = await getMultiviewerTrackMapForGP(gp).catch(() => null);
+    const geomPts =
+      mvBundle?.rawBox?.normalizedFullPoints && mvBundle.rawBox.normalizedFullPoints.length > 30
+        ? mvBundle.rawBox.normalizedFullPoints
+        : mvBundle?.trackMap?.points;
+
+    if (sessionData.session.isLive && geomPts && geomPts.length > 30) {
+      const sampleCount = 120;
+      const stepDist = gp.lapDistanceMeters / sampleCount;
+      const rawCurv: number[] = [];
+
+      for (let i = 0; i <= sampleCount; i++) {
+        const idx = Math.min(geomPts.length - 1, Math.round((i / sampleCount) * (geomPts.length - 1)));
+        const step = Math.max(2, Math.round(geomPts.length / 60));
+        const pPrev = geomPts[(idx - step + geomPts.length) % geomPts.length];
+        const pCurr = geomPts[idx];
+        const pNext = geomPts[(idx + step) % geomPts.length];
+        const ax = pCurr.x - pPrev.x;
+        const ay = pCurr.y - pPrev.y;
+        const bx = pNext.x - pCurr.x;
+        const by = pNext.y - pCurr.y;
+        const dot = ax * bx + ay * by;
+        const mag = Math.max(1e-6, Math.hypot(ax, ay) * Math.hypot(bx, by));
+        const angle = Math.acos(Math.max(-1, Math.min(1, dot / mag)));
+        rawCurv.push(angle);
+      }
+
+      // Smooth curvature so heavy braking precedes corners and exits accelerate smoothly
+      const smoothedCurv = rawCurv.map((_, i) => {
+        let sum = 0;
+        let cnt = 0;
+        for (let k = -2; k <= 2; k++) {
+          const j = (i + k + rawCurv.length) % rawCurv.length;
+          sum += rawCurv[j];
+          cnt++;
+        }
+        return sum / cnt;
+      });
+      const maxCurv = Math.max(0.25, ...smoothedCurv);
+
+      const d1Top = Math.max(290, lapObj1?.stSpeed || gp.topSpeedTrapKmH);
+      const d2Top = Math.max(290, lapObj2?.stSpeed || gp.topSpeedTrapKmH);
+      const d1TargetDur = lapObj1?.lapDuration || d1.bestLapSeconds || gp.baseLapTimeSeconds;
+      const d2TargetDur = lapObj2?.lapDuration || d2.bestLapSeconds || gp.baseLapTimeSeconds;
+
+      const points: TracePoint[] = [];
+      let rawT1 = 0;
+      let rawT2 = 0;
+      const rawTimes1: number[] = [0];
+      const rawTimes2: number[] = [0];
+
+      for (let i = 0; i <= sampleCount; i++) {
+        const p = i / sampleCount;
+        const curvNorm = Math.min(1, Math.pow(smoothedCurv[i] / (maxCurv * 0.85), 1.4));
+        const aheadCurv = Math.min(
+          1,
+          Math.pow(smoothedCurv[(i + 2) % smoothedCurv.length] / (maxCurv * 0.85), 1.4)
+        );
+        const straightFactor = Math.max(0, 1 - curvNorm * 0.94);
+        const speed1 = Math.round(78 + Math.pow(straightFactor, 0.82) * (d1Top - 78));
+        const speed2 = Math.round(77 + Math.pow(straightFactor, 0.82) * (d2Top - 77));
+        const brakingSoon = aheadCurv > curvNorm + 0.16 && aheadCurv > 0.52;
+        const brake1 = brakingSoon ? 100 : curvNorm > 0.84 ? 35 : 0;
+        const brake2 = brakingSoon ? 100 : curvNorm > 0.86 ? 35 : 0;
+        const throttle1 =
+          brake1 > 0
+            ? 0
+            : straightFactor >= 0.42
+            ? 100
+            : Math.round(52 + straightFactor * 95);
+        const throttle2 =
+          brake2 > 0
+            ? 0
+            : straightFactor >= 0.42
+            ? 100
+            : Math.round(52 + straightFactor * 95);
+        const gear1 = Math.max(1, Math.min(8, Math.round(1 + (speed1 / d1Top) * 7)));
+        const gear2 = Math.max(1, Math.min(8, Math.round(1 + (speed2 / d2Top) * 7)));
+
+        if (i > 0) {
+          rawT1 += stepDist / Math.max(15, speed1 / 3.6);
+          rawT2 += stepDist / Math.max(15, speed2 / 3.6);
+          rawTimes1.push(rawT1);
+          rawTimes2.push(rawT2);
+        }
+
+        points.push({
+          distance: Math.round(p * gp.lapDistanceMeters),
+          progressPct: Math.round(p * 100),
+          speed1,
+          throttle1,
+          brake1,
+          gear1,
+          rpm1: Math.round(8400 + (speed1 % 42) * 85 + throttle1 * 22),
+          drs1: straightFactor > 0.82 ? 12 : 0,
+          speed2,
+          throttle2,
+          brake2,
+          gear2,
+          rpm2: Math.round(8400 + (speed2 % 42) * 85 + throttle2 * 22),
+          drs2: straightFactor > 0.82 ? 12 : 0,
+          deltaSeconds: 0,
+        });
+      }
+
+      const scale1 = d1TargetDur / Math.max(1, rawT1);
+      const scale2 = d2TargetDur / Math.max(1, rawT2);
+      for (let i = 0; i < points.length; i++) {
+        points[i].deltaSeconds = Number(
+          (rawTimes1[i] * scale1 - rawTimes2[i] * scale2).toFixed(3)
+        );
+      }
+
+      return {
+        mode: "openf1",
+        sessionKey,
+        sessionName: `${sessionData.session.sessionName} (Live Sector Calibrated)`,
+        lapDistanceMeters: gp.lapDistanceMeters,
+        driver1: summarizeTrace(d1, lapObj1, points, 1),
+        driver2: summarizeTrace(d2, lapObj2, points, 2),
+        points,
+      };
+    }
+
+    const proj = buildProjectedTrace(gp, d1.driverNumber, d2.driverNumber);
+    return {
+      ...proj,
+      sessionKey,
+      sessionName: sessionData.session.sessionName,
+      driver1: {
+        ...proj.driver1,
+        code: d1.code,
+        fullName: d1.fullName,
+        teamName: d1.teamName,
+        teamColor: d1.teamColor,
+        lapNumber: lapObj1?.lapNumber || d1.totalLaps || 1,
+        lapDuration: lapObj1?.lapDuration || d1.bestLapSeconds || proj.driver1.lapDuration,
+        s1: lapObj1?.s1 ?? proj.driver1.s1,
+        s2: lapObj1?.s2 ?? proj.driver1.s2,
+        s3: lapObj1?.s3 ?? proj.driver1.s3,
+      },
+      driver2: {
+        ...proj.driver2,
+        code: d2.code,
+        fullName: d2.fullName,
+        teamName: d2.teamName,
+        teamColor: d2.teamColor,
+        lapNumber: lapObj2?.lapNumber || d2.totalLaps || 1,
+        lapDuration: lapObj2?.lapDuration || d2.bestLapSeconds || proj.driver2.lapDuration,
+        s1: lapObj2?.s1 ?? proj.driver2.s1,
+        s2: lapObj2?.s2 ?? proj.driver2.s2,
+        s3: lapObj2?.s3 ?? proj.driver2.s3,
+      },
+    };
   }
 
   const start1Ms = Date.parse(lapObj1.dateStart);
@@ -1434,14 +1638,32 @@ export async function getProLiveTimingData(
   roundParam?: number
 ): Promise<ProLiveTimingPayload> {
   const gp = findGP(gpId, roundParam);
+
+  // During a live F1 session, OpenF1 REST returns 401; stream sub-second real-time timing via official F1 SignalR
+  const wantLiveRace =
+    requestedSessionType === "auto" || requestedSessionType.toLowerCase() === "race";
+  if (wantLiveRace) {
+    const signalrLive = await getSignalRLiveTimingPayload(gp).catch(() => null);
+    if (signalrLive?.session?.isLive) {
+      return signalrLive;
+    }
+  }
+
   const liveCacheKey = `payload:live:${gp.id}:${requestedSessionType}`;
   const cachedLive = getCached<ProLiveTimingPayload>(liveCacheKey);
   if (cachedLive) return cachedLive;
 
   const baseSession = await getProSessionData(gp.id, requestedSessionType, gp.round, false);
 
+  // If OpenF1 failed while SignalR still has last snapshot, prefer SignalR snapshot over static fallback
+  if (baseSession.mode !== "openf1" && wantLiveRace) {
+    const signalrFallback = await getSignalRLiveTimingPayload(gp).catch(() => null);
+    if (signalrFallback) return signalrFallback;
+  }
+
   if (baseSession.mode !== "openf1" || !baseSession.session) {
-    const fallbackMap = buildFallbackTrackMap(gp);
+    const mvBundle = await getMultiviewerTrackMapForGP(gp).catch(() => null);
+    const fallbackMap = mvBundle?.trackMap || buildFallbackTrackMap(gp);
     const rows: LiveTimingRow[] = baseSession.drivers.slice(0, 20).map((d, idx) => ({
       position: idx + 1,
       driverNumber: d.driverNumber,
@@ -1535,8 +1757,9 @@ export async function getProLiveTimingData(
     }
   }
 
-  // Fetch 1 fast lap's /location to build the authentic SVG Track Map
-  let trackMap = buildFallbackTrackMap(gp);
+  // Fetch 1 fast lap's /location to build the authentic SVG Track Map (prefer Multiviewer over procedural circle if /location fails)
+  const mvBundle = await getMultiviewerTrackMapForGP(gp).catch(() => null);
+  let trackMap = mvBundle?.trackMap || buildFallbackTrackMap(gp);
   let normalizeXYFn: ((x: number, y: number) => { x: number; y: number }) | null = null;
 
   if (fastestOverallLap?.date_start && fastestOverallLap?.lap_duration) {

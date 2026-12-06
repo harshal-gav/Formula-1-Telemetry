@@ -8,7 +8,7 @@ import { FAQAccordion } from "@/components/ui/faq-accordion";
 import { ProMarketingCard } from "@/components/pro/pro-marketing-card";
 import { getSeasonRacesEnriched } from "@/lib/api/f1-live-server";
 
-export const revalidate = 300; // ISR every 5 mins for live weekend status
+export const revalidate = 30; // ISR every 30s for live weekend status
 
 const CANONICAL_URL = "https://www.formula1telemetry.com/races";
 

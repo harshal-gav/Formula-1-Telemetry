@@ -14,7 +14,7 @@ export async function GET(req: NextRequest) {
     const payload = await getProLiveTimingData(gpId, sessionType, round);
 
     const cacheHeader = payload.session?.isLive
-      ? "public, s-maxage=15, stale-while-revalidate=30"
+      ? "no-store, no-cache, must-revalidate"
       : "public, s-maxage=1800, stale-while-revalidate=86400";
 
     return NextResponse.json(payload, {

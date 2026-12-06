@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { useSubscription } from "@/hooks/use-subscription";
 import {
@@ -55,6 +56,28 @@ interface WeekendApiResponse {
       Q1?: string;
     }>;
   } | null;
+  liveRaceSummary?: {
+    isLive: boolean;
+    sessionName: string;
+    currentLap: number;
+    totalLaps: number;
+    trackStatus: string;
+    weather: {
+      trackTemp: number;
+      airTemp: number;
+      condition: string;
+    };
+    topDrivers: Array<{
+      position: number;
+      code: string;
+      fullName: string;
+      teamColor: string;
+      gapToLeader: string;
+      tyreCompound: string;
+      tyreAge: number;
+      lastLapTime: string;
+    }>;
+  } | null;
 }
 
 const FALLBACK_CONSTRUCTOR_ROWS = [
@@ -68,6 +91,7 @@ const FALLBACK_CONSTRUCTOR_ROWS = [
 export default function DashboardPage() {
   const { user } = useAuth();
   const { isPro } = useSubscription();
+  const queryClient = useQueryClient();
 
   const { data: weekendData, isLoading: weekendLoading } = useQuery<WeekendApiResponse>({
     queryKey: ["f1", "weekend"],
@@ -76,8 +100,55 @@ export default function DashboardPage() {
       if (!res.ok) throw new Error("Failed to load live weekend status");
       return res.json();
     },
-    staleTime: 60 * 1000,
+    staleTime: (query) => (query.state.data?.liveRaceSummary?.isLive ? 0 : 60 * 1000),
+    refetchInterval: (query) =>
+      query.state.data?.liveRaceSummary?.isLive || query.state.data?.liveGP ? 20000 : false,
   });
+
+  // Real-time SSE live stream for Paddock Overview while race is active
+  const liveGpId = weekendData?.liveGP?.id;
+  const liveGpRound = weekendData?.liveGP?.round;
+  useEffect(() => {
+    if (!liveGpId || liveGpRound === undefined) return;
+    const es = new EventSource(
+      `/api/telemetry/live/stream?gpId=${encodeURIComponent(liveGpId)}&round=${liveGpRound}`
+    );
+    es.onmessage = (evt) => {
+      try {
+        const delta = JSON.parse(evt.data);
+        if (!delta?.latestFrame?.rows) return;
+        queryClient.setQueryData<WeekendApiResponse>(["f1", "weekend"], (prev) => {
+          if (!prev) return prev;
+          return {
+            ...prev,
+            liveRaceSummary: {
+              isLive: Boolean(delta.session?.isLive),
+              sessionName: delta.session?.sessionName || "Race",
+              currentLap: delta.latestFrame.lap,
+              totalLaps: delta.totalLaps,
+              trackStatus: delta.latestFrame.flagStatus,
+              weather: {
+                trackTemp: delta.weather?.trackTemp ?? 30,
+                airTemp: delta.weather?.airTemp ?? 26,
+                condition: delta.weather?.condition ?? "CLEAR",
+              },
+              topDrivers: (delta.latestFrame.rows as any[]).slice(0, 10).map((r) => ({
+                position: r.position,
+                code: r.code,
+                fullName: r.fullName,
+                teamColor: r.teamColor,
+                gapToLeader: r.gapToLeader,
+                tyreCompound: r.tyreCompound,
+                tyreAge: r.tyreAge,
+                lastLapTime: r.lastLapTime,
+              })),
+            },
+          };
+        });
+      } catch {}
+    };
+    return () => es.close();
+  }, [liveGpId, liveGpRound, queryClient]);
 
   const { data: races, isLoading: racesLoading } = useRaces("current");
   const { data: driverStandings, isLoading: driversLoading } = useDriverStandings("current");
@@ -240,7 +311,7 @@ export default function DashboardPage() {
                 )}
 
                 {/* Pole & Front Row Snapshot when Qualifying Finished */}
-                {focusQualiTop.length > 0 && (
+                {focusQualiTop.length > 0 && !weekendData?.liveRaceSummary?.isLive && (
                   <div className="p-3 rounded-lg bg-zinc-950/80 border border-zinc-800/90 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono">
                     <span className="text-amber-400 font-bold flex items-center gap-1">
                       <Flag className="w-3.5 h-3.5" />
@@ -253,6 +324,44 @@ export default function DashboardPage() {
                         <span className="text-zinc-500">({q.Q3 || q.Q2 || q.Q1 || "--"})</span>
                       </span>
                     ))}
+                  </div>
+                )}
+
+                {/* Real-Time Live Race Order Ticker */}
+                {weekendData?.liveRaceSummary?.isLive && (
+                  <div className="p-3 rounded-lg bg-zinc-950/90 border border-red-500/40 space-y-2 text-xs font-mono">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800 pb-1.5">
+                      <span className="text-red-400 font-bold flex items-center gap-1.5">
+                        <span className="w-2 h-2 rounded-full bg-red-500 animate-ping" />
+                        LIVE {weekendData.liveRaceSummary.sessionName.toUpperCase()} • LAP{" "}
+                        {weekendData.liveRaceSummary.currentLap}/
+                        {weekendData.liveRaceSummary.totalLaps}
+                      </span>
+                      <span className="text-zinc-300 text-[11px]">
+                        Track: <strong className="text-white">{weekendData.liveRaceSummary.trackStatus}</strong>{" "}
+                        • {weekendData.liveRaceSummary.weather.trackTemp}°C
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                      {weekendData.liveRaceSummary.topDrivers.slice(0, 5).map((drv) => (
+                        <div
+                          key={drv.code}
+                          className="px-2.5 py-1.5 rounded bg-zinc-900/90 border border-zinc-800 flex items-center justify-between gap-2"
+                        >
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="text-amber-400 font-bold">P{drv.position}</span>
+                            <span
+                              className="w-1.5 h-3.5 rounded-full shrink-0"
+                              style={{ backgroundColor: drv.teamColor }}
+                            />
+                            <span className="text-white font-bold truncate">{drv.code}</span>
+                          </div>
+                          <span className="text-zinc-400 text-[11px] shrink-0">
+                            {drv.gapToLeader}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 )}
 

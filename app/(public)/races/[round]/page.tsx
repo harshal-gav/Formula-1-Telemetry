@@ -26,8 +26,9 @@ import { ProMarketingCard } from "@/components/pro/pro-marketing-card";
 import { GRAND_PRIX_LIST, GrandPrixCircuit } from "@/lib/grand-prix";
 import { PRO_DRIVERS } from "@/lib/drivers";
 import { getRoundLiveDetails } from "@/lib/api/f1-live-server";
+import { getSignalRWeekendSummary } from "@/lib/api/f1-signalr-live";
 
-export const revalidate = 300; // ISR every 5 mins for live sessions & results
+export const revalidate = 15; // ISR every 15s for live sessions & results
 
 export function generateStaticParams() {
   return GRAND_PRIX_LIST.filter((gp) => gp.round > 0).map((gp) => ({ round: gp.round.toString() }));
@@ -95,6 +96,9 @@ export default async function RaceDetailPage({
 
   const isCompleted = weekendInfo.status === "completed";
   const isLive = weekendInfo.status === "live";
+  const liveSummary = isLive
+    ? await getSignalRWeekendSummary(gp).catch(() => null)
+    : null;
 
   const canonicalUrl = `${CANONICAL_BASE}/${gp.round}`;
   const startIso = `${gp.date}T${gp.time || "14:00:00Z"}`;
@@ -268,8 +272,43 @@ export default async function RaceDetailPage({
               <Badge variant="racing" className="text-[10px] animate-pulse">{weekendInfo.label}</Badge>
             </div>
             <p className="text-xs font-mono text-zinc-300">
-              {weekendInfo.detail}. Real-time session schedules and completed Qualifying times at {gp.circuitName} update automatically below as FIA timing publishes classifications.
+              {weekendInfo.detail}. Real-time session schedules and Qualifying/Race classifications at {gp.circuitName} update automatically as FIA timing publishes telemetry.
             </p>
+            {liveSummary?.isLive && liveSummary.topDrivers.length > 0 && (
+              <div className="pt-2 space-y-2 border-t border-zinc-800">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
+                  <span className="text-red-400 font-bold">
+                    LIVE {liveSummary.sessionName.toUpperCase()} • LAP {liveSummary.currentLap}/{liveSummary.totalLaps}
+                  </span>
+                  <span className="text-zinc-300">
+                    Track Status: <strong className="text-white">{liveSummary.trackStatus}</strong> • Track {liveSummary.weather.trackTemp}°C ({liveSummary.weather.condition})
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 text-xs font-mono">
+                  {liveSummary.topDrivers.slice(0, 10).map((drv) => (
+                    <div
+                      key={drv.code}
+                      className="p-2.5 rounded-lg bg-zinc-950/90 border border-zinc-800 flex items-center justify-between gap-2"
+                    >
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-amber-400 font-bold">P{drv.position}</span>
+                        <span
+                          className="w-1.5 h-3.5 rounded-full shrink-0"
+                          style={{ backgroundColor: drv.teamColor }}
+                        />
+                        <span className="text-white font-bold truncate">{drv.code}</span>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <span className="block text-zinc-200">{drv.gapToLeader}</span>
+                        <span className="block text-[10px] text-zinc-500">
+                          {drv.tyreCompound} ({drv.tyreAge}L)
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </section>
         )}
 

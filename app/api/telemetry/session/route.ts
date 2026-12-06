@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
     const payload = await getProSessionData(gpId, sessionType, round, includeJolpica);
 
     const cacheHeader = payload.session?.isLive
-      ? "public, s-maxage=30, stale-while-revalidate=60"
+      ? "no-store, no-cache, must-revalidate"
       : "public, s-maxage=1800, stale-while-revalidate=86400";
 
     return NextResponse.json(payload, {
