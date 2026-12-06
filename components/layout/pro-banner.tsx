@@ -2,72 +2,146 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { Zap, ArrowRight, X } from "lucide-react";
+import { Zap, ArrowRight, Flag, Radio } from "lucide-react";
 import { useSubscription } from "@/hooks/use-subscription";
+import {
+  GrandPrixCircuit,
+  findCurrentLiveGrandPrix,
+  findLatestCompletedGrandPrix,
+  findNextUpcomingGrandPrix,
+  getDynamicGrandPrixList,
+} from "@/lib/grand-prix";
+
+interface BannerLiveSummary {
+  isLive: boolean;
+  sessionName: string;
+  currentLap: number;
+  totalLaps: number;
+  topLeader?: string;
+}
 
 export function ProBanner() {
   const { isPro } = useSubscription();
-  const [dismissed, setDismissed] = useState(true); // default true to avoid flash
+  const [focusGP, setFocusGP] = useState<GrandPrixCircuit | null>(null);
+  const [liveSummary, setLiveSummary] = useState<BannerLiveSummary | null>(null);
 
   useEffect(() => {
-    // Only show if not dismissed in current session and user is not Pro
-    if (typeof window !== "undefined") {
-      const isDismissed = sessionStorage.getItem("f1_pro_banner_dismissed");
-      if (!isDismissed) {
-        setDismissed(false);
-      }
-    }
+    const gps = getDynamicGrandPrixList();
+    const initial =
+      findCurrentLiveGrandPrix(gps) ||
+      findLatestCompletedGrandPrix(gps) ||
+      findNextUpcomingGrandPrix(gps);
+    setFocusGP(initial || null);
+
+    let active = true;
+    fetch("/api/f1/weekend")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        const resolved: GrandPrixCircuit | null =
+          data.liveGP || data.latestCompletedGP || data.nextUpcomingGP || null;
+        if (resolved) setFocusGP(resolved);
+        if (data.liveRaceSummary?.isLive) {
+          const p1 = data.liveRaceSummary.topDrivers?.[0];
+          setLiveSummary({
+            isLive: true,
+            sessionName: data.liveRaceSummary.sessionName || "Race",
+            currentLap: data.liveRaceSummary.currentLap,
+            totalLaps: data.liveRaceSummary.totalLaps,
+            topLeader: p1 ? `${p1.code} P1` : undefined,
+          });
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const handleDismiss = () => {
-    setDismissed(true);
-    if (typeof window !== "undefined") {
-      sessionStorage.setItem("f1_pro_banner_dismissed", "1");
-    }
-  };
-
-  if (isPro || dismissed) {
-    return null;
-  }
+  const isLiveNow = focusGP?.status === "live" || Boolean(liveSummary?.isLive);
 
   return (
     <aside
-      aria-label="Pro Subscription Promotion"
-      className="relative z-40 bg-gradient-to-r from-red-950 via-carbon-900 to-zinc-950 border-b border-racing-red/30 px-3 py-2 text-xs"
+      aria-label="Latest Grand Prix & Pro Analytics Bar"
+      className="relative z-40 bg-gradient-to-r from-red-950/95 via-carbon-900 to-zinc-950 border-b border-racing-red/35 px-3 py-2 text-xs"
     >
-      <div className="max-w-7xl mx-auto flex items-center justify-between gap-3 font-mono">
-        <div className="flex items-center gap-2 text-zinc-300 min-w-0">
-          <span className="flex h-2 w-2 rounded-full bg-racing-red animate-pulse shrink-0" />
-          <span className="text-[11px] font-bold text-white uppercase tracking-wider hidden sm:inline shrink-0">
-            2026 Season Pro Pass:
-          </span>
-          <span className="text-zinc-300 truncate text-[11px] sm:text-xs">
-            Unlock flying lap telemetry traces, tyre degradation &amp; Monte Carlo predictor
-          </span>
-          <span className="hidden md:inline font-bold text-amber-400 shrink-0">
-            $9.99/mo
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
+      <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 sm:gap-3 font-mono">
+        {/* Left: Latest / Live Race quick jump */}
+        {focusGP ? (
           <Link
-            href="/pricing"
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-racing-red hover:bg-red-600 text-white font-bold text-[11px] uppercase tracking-wider transition-all shadow-sm shadow-racing-red/40 hover:scale-105"
+            href={`/races/${focusGP.round}`}
+            className="flex items-center gap-2 min-w-0 group hover:opacity-95 transition-opacity"
           >
-            <Zap className="w-3 h-3 fill-white" />
-            <span>Upgrade to Pro</span>
-            <ArrowRight className="w-3 h-3" />
+            <span
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider shrink-0 ${
+                isLiveNow
+                  ? "bg-red-600 text-white animate-pulse"
+                  : "bg-zinc-800 text-amber-300 border border-zinc-700"
+              }`}
+            >
+              {isLiveNow ? (
+                <>
+                  <Radio className="w-3 h-3" />
+                  LIVE R{focusGP.round}
+                </>
+              ) : (
+                <>
+                  <Flag className="w-3 h-3" />
+                  LATEST R{focusGP.round}
+                </>
+              )}
+            </span>
+
+            <span className="text-white font-bold truncate text-[11px] sm:text-xs group-hover:text-racing-red transition-colors">
+              {focusGP.name}
+            </span>
+
+            <span className="hidden md:inline text-zinc-400 text-[11px] shrink-0">
+              {liveSummary?.isLive
+                ? `• ${liveSummary.sessionName} Lap ${liveSummary.currentLap}/${liveSummary.totalLaps}${
+                    liveSummary.topLeader ? ` (${liveSummary.topLeader})` : ""
+                  }`
+                : focusGP.result?.winner
+                ? `• Winner: ${focusGP.result.winner}`
+                : `• ${focusGP.circuitName}`}
+            </span>
+
+            <span className="hidden sm:inline-flex items-center gap-0.5 text-[10px] text-amber-400 font-semibold group-hover:underline shrink-0">
+              Race Hub <ArrowRight className="w-3 h-3" />
+            </span>
           </Link>
-          <button
-            onClick={handleDismiss}
-            aria-label="Dismiss banner"
-            className="text-zinc-400 hover:text-white p-1 rounded transition-colors"
+        ) : (
+          <Link href="/races" className="text-white font-bold text-xs hover:text-racing-red">
+            2026 F1 Championship Hub →
+          </Link>
+        )}
+
+        {/* Right: Pro Advanced Analytics Callout & Upgrade CTA */}
+        <div className="flex items-center gap-2 shrink-0 ml-auto">
+          {!isPro && (
+            <span className="hidden lg:inline text-[11px] text-zinc-300">
+              Pro Suite: 60fps Track Map • Telemetry • Tyre Strategy • AI Predictor{" "}
+              <strong className="text-amber-400">$9.99/mo</strong>
+            </span>
+          )}
+
+          <Link
+            href={isPro ? "/pro/live-timing" : "/pricing"}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-racing-red hover:bg-red-600 text-white font-bold text-[10px] sm:text-[11px] uppercase tracking-wider transition-all shadow-sm shadow-racing-red/40 hover:scale-[1.02]"
           >
-            <X className="w-3.5 h-3.5" />
-          </button>
+            <Zap className="w-3 h-3 fill-white shrink-0" />
+            <span>
+              {isPro
+                ? "Open Live Pro Suite"
+                : isLiveNow
+                ? "Watch Live Pro Tracker"
+                : "Get Pro Analytics"}
+            </span>
+            <ArrowRight className="w-3 h-3 shrink-0" />
+          </Link>
         </div>
       </div>
     </aside>
   );
 }
-

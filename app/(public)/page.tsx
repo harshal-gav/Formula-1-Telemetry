@@ -15,6 +15,7 @@ import {
   BarChart3,
   MapPin,
   TrendingUp,
+  Zap,
 } from "lucide-react";
 import { QuickAnswer } from "@/components/ui/quick-answer";
 import { FAQAccordion } from "@/components/ui/faq-accordion";
@@ -22,6 +23,7 @@ import { ProMarketingCard } from "@/components/pro/pro-marketing-card";
 import { LazyTelemetryPreview } from "@/components/racing/lazy-telemetry-preview";
 import { PRO_DRIVERS } from "@/lib/drivers";
 import { GRAND_PRIX_LIST } from "@/lib/grand-prix";
+import { PRO_SUITE_FEATURES } from "@/lib/pro-features";
 import {
   getLiveStandingsSnapshot,
   getRoundLiveDetails,
@@ -151,6 +153,58 @@ export default async function LandingPage() {
           <div className="absolute top-10 right-10 w-72 h-72 bg-amber-500/10 rounded-full blur-[100px] pointer-events-none" />
 
           <div className="max-w-5xl mx-auto text-center space-y-6 relative">
+            {/* Prominent Latest / Live Race Quick-Access Card at Top of Site */}
+            {focusGP && (
+              <div className="max-w-4xl mx-auto p-3.5 sm:p-4 rounded-xl bg-carbon-900/95 border border-racing-red/40 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
+                    <Badge
+                      variant={focusGP.status === "live" ? "racing" : "secondary"}
+                      className={`text-[10px] ${focusGP.status === "live" ? "bg-red-600 text-white animate-pulse" : ""}`}
+                    >
+                      {focusGP.status === "live"
+                        ? "LIVE RACE NOW"
+                        : focusGP.status === "completed"
+                        ? "LATEST GRAND PRIX"
+                        : "NEXT GRAND PRIX"}
+                    </Badge>
+                    <span className="text-zinc-400">
+                      ROUND {focusGP.round} OF 23 • {focusGP.circuitName}
+                    </span>
+                  </div>
+                  <p className="text-sm sm:text-base font-bold text-white truncate">
+                    {focusGP.name}
+                    {poleDriver ? (
+                      <span className="text-xs font-mono font-normal text-amber-400 ml-2">
+                        • Pole: {poleDriver.Driver.givenName} {poleDriver.Driver.familyName} ({poleDriver.Q3 || poleDriver.Q2 || poleDriver.Q1})
+                      </span>
+                    ) : focusGP.result?.winner ? (
+                      <span className="text-xs font-mono font-normal text-emerald-400 ml-2">
+                        • Winner: {focusGP.result.winner}
+                      </span>
+                    ) : focusGP.weekendInfo?.detail ? (
+                      <span className="text-xs font-mono font-normal text-zinc-400 ml-2">
+                        • {focusGP.weekendInfo.detail}
+                      </span>
+                    ) : null}
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <Link href={`/races/${focusGP.round}`}>
+                    <Button variant="secondary" size="sm" className="text-xs font-mono h-8">
+                      Latest Race Center
+                    </Button>
+                  </Link>
+                  <Link href="/pro/live-timing">
+                    <Button variant="racing" size="sm" className="text-xs font-mono h-8 gap-1 shadow-md shadow-racing-red/30">
+                      <Zap className="w-3 h-3 fill-white" />
+                      Pro Live Analytics
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+            )}
+
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-900/90 border border-zinc-700/80 text-xs font-mono text-zinc-300 shadow-inner">
               <span className="flex h-2 w-2 rounded-full bg-racing-red animate-pulse" />
               <span>2026 WORLD CHAMPIONSHIP TELEMETRY SUITE</span>
@@ -178,58 +232,17 @@ export default async function LandingPage() {
 
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
               <Link href="/pricing" className="w-full sm:w-auto">
-                <Button variant="racing" size="lg" className="w-full sm:w-auto font-bold tracking-wide gap-2 text-sm">
-                  <span>Unlock Pro Monthly ($9.99/mo)</span>
+                <Button variant="racing" size="lg" className="w-full sm:w-auto font-bold tracking-wide gap-2 text-sm shadow-lg shadow-racing-red/30">
+                  <span>Unlock All 6 Pro Tools ($9.99/mo)</span>
                   <ArrowRight className="w-4 h-4" />
                 </Button>
               </Link>
-              <Link href="/races" className="w-full sm:w-auto">
+              <Link href={focusGP ? `/races/${focusGP.round}` : "/races"} className="w-full sm:w-auto">
                 <Button variant="outline" size="lg" className="w-full sm:w-auto text-sm">
-                  Explore Free Paddock Calendar
+                  {focusGP ? `View ${focusGP.name}` : "Explore Free Paddock Calendar"}
                 </Button>
               </Link>
             </div>
-
-            {/* Live Weekend / Race Pulse Banner */}
-            {focusGP && (
-              <div className="max-w-3xl mx-auto p-3.5 sm:p-4 rounded-xl bg-carbon-900/90 border border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left">
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
-                    <Badge
-                      variant={focusGP.status === "live" ? "racing" : "secondary"}
-                      className={`text-[10px] ${focusGP.status === "live" ? "bg-red-600 text-white animate-pulse" : ""}`}
-                    >
-                      {focusGP.weekendInfo?.label || (focusGP.status === "live" ? "LIVE WEEKEND" : focusGP.status.toUpperCase())}
-                    </Badge>
-                    <span className="text-zinc-400">ROUND {focusGP.round} • {focusGP.circuitName}</span>
-                  </div>
-                  <p className="text-sm sm:text-base font-bold text-white">
-                    {focusGP.name}
-                    {poleDriver ? (
-                      <span className="text-xs font-mono font-normal text-amber-400 ml-2">
-                        • Pole: {poleDriver.Driver.givenName} {poleDriver.Driver.familyName} ({poleDriver.Q3 || poleDriver.Q2 || poleDriver.Q1})
-                      </span>
-                    ) : focusGP.weekendInfo?.detail ? (
-                      <span className="text-xs font-mono font-normal text-zinc-400 ml-2">
-                        • {focusGP.weekendInfo.detail}
-                      </span>
-                    ) : null}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <Link href={`/races/${focusGP.round}`}>
-                    <Button variant="secondary" size="sm" className="text-xs font-mono h-8">
-                      Race Center
-                    </Button>
-                  </Link>
-                  <Link href="/races">
-                    <Button variant="ghost" size="sm" className="text-xs font-mono h-8 text-zinc-300">
-                      Calendar
-                    </Button>
-                  </Link>
-                </div>
-              </div>
-            )}
 
             {/* Championship Leaders Quick Ticker */}
             <div className="pt-6 flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-xs font-mono text-zinc-400">
@@ -264,58 +277,55 @@ export default async function LandingPage() {
           <LazyTelemetryPreview />
         </section>
 
-        {/* 3. CORE CAPABILITIES (3-COLUMN GRID) */}
+        {/* 3. COMPLETE 6-TOOL PRO ENGINEERING SUITE SHOWCASE */}
         <section className="py-16 px-4 sm:px-6 lg:px-8 border-t border-zinc-800/60 bg-carbon-900/40 w-full max-w-full overflow-hidden">
           <div className="max-w-6xl mx-auto">
             <div className="text-center space-y-2 mb-12">
-              <span className="text-xs font-mono uppercase tracking-widest text-racing-red">Engineered for Accuracy</span>
+              <span className="text-xs font-mono uppercase tracking-widest text-racing-red">
+                Everything You Unlock With Pro • $9.99/mo
+              </span>
               <h2 className="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
-                Designed For Race Engineers &amp; Fans
+                6 Professional Pitwall Tools Included
               </h2>
+              <p className="text-xs sm:text-sm text-zinc-400 max-w-2xl mx-auto">
+                Every Pro membership gives instant access to real-time SSE timing, 60fps circuit tracking, distance telemetry traces, lap consistency, tyre degradation modeling, session replays, and race outcome prediction.
+              </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              <Card className="border-zinc-800 bg-carbon-900/90 shadow-xl">
-                <CardContent className="p-6 space-y-3">
-                  <div className="w-10 h-10 rounded-lg bg-red-600/10 border border-red-500/20 flex items-center justify-center text-racing-red">
-                    <Activity className="w-5 h-5" />
-                  </div>
-                  <h3 className="text-lg font-bold text-white flex items-center gap-1.5">
-                    Car Telemetry Analysis <ProBadge />
-                  </h3>
-                  <p className="text-xs text-zinc-400 leading-relaxed">
-                    Real car channels: throttle percentage, brake application, RPM, gear selection, and DRS actuation.
-                  </p>
-                </CardContent>
-              </Card>
-
-              <Card className="border-zinc-800 bg-carbon-900/90 shadow-xl">
-                <CardContent className="p-6 space-y-3">
-                  <div className="w-10 h-10 rounded-lg bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400">
-                    <Layers className="w-5 h-5" />
-                  </div>
-                  <h3 className="text-lg font-bold text-white flex items-center gap-1.5">
-                    Tyre Degradation Modeling <ProBadge />
-                  </h3>
-                  <p className="text-xs text-zinc-400 leading-relaxed">
-                    Compound degradation curves and wear models. Compare Soft, Medium, and Hard stints with undercut window simulations.
-                  </p>
-                </CardContent>
-              </Card>
-
-              <Card className="border-zinc-800 bg-carbon-900/90 shadow-xl">
-                <CardContent className="p-6 space-y-3">
-                  <div className="w-10 h-10 rounded-lg bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-racing-cyan">
-                    <Radio className="w-5 h-5" />
-                  </div>
-                  <h3 className="text-lg font-bold text-white flex items-center gap-1.5">
-                    Session Replay Tower <ProBadge />
-                  </h3>
-                  <p className="text-xs text-zinc-400 leading-relaxed">
-                    Scrub through any session lap-by-lap. Monitor gap deltas, pit intervals, and sector time evolutions.
-                  </p>
-                </CardContent>
-              </Card>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {PRO_SUITE_FEATURES.map((feat) => (
+                <Card
+                  key={feat.id}
+                  className="border-zinc-800 bg-carbon-900/90 hover:border-racing-red/50 transition-all shadow-xl flex flex-col justify-between"
+                >
+                  <CardContent className="p-6 space-y-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className={`text-[10px] font-mono font-bold uppercase ${feat.accentColor}`}>
+                        {feat.badge}
+                      </span>
+                      <ProBadge />
+                    </div>
+                    <div className="space-y-2">
+                      <h3 className="text-lg font-bold text-white leading-snug">{feat.title}</h3>
+                      <p className="text-xs text-zinc-400 leading-relaxed">{feat.tagline}</p>
+                    </div>
+                    <ul className="space-y-1.5 text-[11px] font-mono text-zinc-300 pt-2 border-t border-zinc-800/80">
+                      {feat.benefits.map((b) => (
+                        <li key={b} className="flex items-center gap-2">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                          <span>{b}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <Link href={feat.href} className="block pt-1">
+                      <Button variant="outline" size="sm" className="w-full text-xs font-mono justify-between">
+                        <span>Explore {feat.shortTitle}</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Button>
+                    </Link>
+                  </CardContent>
+                </Card>
+              ))}
             </div>
           </div>
         </section>
@@ -401,7 +411,22 @@ export default async function LandingPage() {
                   <td className="py-3 px-4 text-center"><CheckCircle2 className="w-4 h-4 text-emerald-400 inline" /></td>
                 </tr>
                 <tr>
-                  <td className="py-3 px-4">Fastest Lap Telemetry Overlays (Speed, Throttle, Brake)</td>
+                  <td className="py-3 px-4">Real-Time SSE Timing, 60fps Circuit Tracker &amp; 24 Mini-Sectors</td>
+                  <td className="py-3 px-4 text-center text-zinc-600"><Lock className="w-3.5 h-3.5 inline" /></td>
+                  <td className="py-3 px-4 text-center"><CheckCircle2 className="w-4 h-4 text-amber-400 inline" /></td>
+                </tr>
+                <tr>
+                  <td className="py-3 px-4">FIA Race Control Feed &amp; Live Driver Team Radio Audio</td>
+                  <td className="py-3 px-4 text-center text-zinc-600"><Lock className="w-3.5 h-3.5 inline" /></td>
+                  <td className="py-3 px-4 text-center"><CheckCircle2 className="w-4 h-4 text-amber-400 inline" /></td>
+                </tr>
+                <tr>
+                  <td className="py-3 px-4">Fastest Lap Telemetry Overlays (Speed, Throttle, Brake, Gear)</td>
+                  <td className="py-3 px-4 text-center text-zinc-600"><Lock className="w-3.5 h-3.5 inline" /></td>
+                  <td className="py-3 px-4 text-center"><CheckCircle2 className="w-4 h-4 text-amber-400 inline" /></td>
+                </tr>
+                <tr>
+                  <td className="py-3 px-4">Lap-by-Lap Pace Consistency &amp; Outlier Analysis</td>
                   <td className="py-3 px-4 text-center text-zinc-600"><Lock className="w-3.5 h-3.5 inline" /></td>
                   <td className="py-3 px-4 text-center"><CheckCircle2 className="w-4 h-4 text-amber-400 inline" /></td>
                 </tr>
@@ -411,12 +436,12 @@ export default async function LandingPage() {
                   <td className="py-3 px-4 text-center"><CheckCircle2 className="w-4 h-4 text-amber-400 inline" /></td>
                 </tr>
                 <tr>
-                  <td className="py-3 px-4">Interactive Session Replay Timing Tower</td>
+                  <td className="py-3 px-4">Interactive Session Replay Timing Tower (1x / 2x / 4x)</td>
                   <td className="py-3 px-4 text-center text-zinc-600"><Lock className="w-3.5 h-3.5 inline" /></td>
                   <td className="py-3 px-4 text-center"><CheckCircle2 className="w-4 h-4 text-amber-400 inline" /></td>
                 </tr>
                 <tr>
-                  <td className="py-3 px-4">Predictive Podium &amp; Race Outcome Engine</td>
+                  <td className="py-3 px-4">AI Qualifying-Calibrated Win &amp; Podium Outcome Predictor</td>
                   <td className="py-3 px-4 text-center text-zinc-600"><Lock className="w-3.5 h-3.5 inline" /></td>
                   <td className="py-3 px-4 text-center"><CheckCircle2 className="w-4 h-4 text-amber-400 inline" /></td>
                 </tr>

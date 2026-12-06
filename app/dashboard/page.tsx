@@ -722,37 +722,59 @@ export default function DashboardPage() {
         </Card>
       </div>
 
-      {/* Pro Suite Quick Jump Callout */}
-      <div className="rounded-xl border border-zinc-800 bg-gradient-to-r from-carbon-900 via-carbon-900 to-carbon-950 p-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-        <div className="space-y-1 text-center sm:text-left">
-          <div className="flex items-center justify-center sm:justify-start gap-2">
-            <h3 className="text-base font-bold text-white">Advanced Telemetry &amp; Strategy Suite</h3>
-            <ProBadge />
+      {/* Pro Suite Quick Jump & Benefit Callout */}
+      <div className="rounded-xl border border-racing-red/40 bg-gradient-to-r from-carbon-900 via-zinc-950 to-carbon-950 p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <h3 className="text-base sm:text-lg font-bold text-white">
+                Complete Pro Telemetry &amp; Strategy Suite (All 6 Tools)
+              </h3>
+              <ProBadge />
+            </div>
+            <p className="text-xs text-zinc-400">
+              Live SSE 60fps Circuit Map, Dual-Car ECU Telemetry Overlays, Lap Pace Consistency, Tyre Degradation Modeling, Session Replays &amp; AI Outcome Predictor.
+            </p>
           </div>
-          <p className="text-xs text-zinc-400">
-            Deep dive into live timing tower, telemetry traces, tyre degradation, and session replays.
-          </p>
+          {!isPro && (
+            <Link href="/pricing" className="shrink-0">
+              <Button variant="racing" size="sm" className="text-xs font-bold gap-1.5 shadow-md shadow-racing-red/30">
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Unlock All 6 Tools ($9.99/mo)</span>
+              </Button>
+            </Link>
+          )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 sm:gap-3">
-          <Link href="/pro/live-timing">
-            <Button variant="racing" size="sm" className="text-xs">
-              Live Timing
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+          <Link href="/pro/live-timing" className="block">
+            <Button variant="racing" size="sm" className="w-full text-xs">
+              Live 60fps Map
             </Button>
           </Link>
-          <Link href="/pro/telemetry">
-            <Button variant="secondary" size="sm" className="text-xs">
+          <Link href="/pro/telemetry" className="block">
+            <Button variant="secondary" size="sm" className="w-full text-xs">
               Telemetry Trace
             </Button>
           </Link>
-          <Link href="/pro/strategy">
-            <Button variant="secondary" size="sm" className="text-xs">
-              Tyre Stints
+          <Link href="/pro/laps" className="block">
+            <Button variant="secondary" size="sm" className="w-full text-xs">
+              Lap Charts
             </Button>
           </Link>
-          <Link href="/pro/replay">
-            <Button variant="secondary" size="sm" className="text-xs">
+          <Link href="/pro/strategy" className="block">
+            <Button variant="secondary" size="sm" className="w-full text-xs">
+              Tyre Strategy
+            </Button>
+          </Link>
+          <Link href="/pro/replay" className="block">
+            <Button variant="secondary" size="sm" className="w-full text-xs">
               Replay Tower
+            </Button>
+          </Link>
+          <Link href="/pro/predictor" className="block">
+            <Button variant="secondary" size="sm" className="w-full text-xs">
+              AI Predictor
             </Button>
           </Link>
         </div>

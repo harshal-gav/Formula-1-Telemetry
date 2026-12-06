@@ -307,6 +307,17 @@ export default async function RaceDetailPage({
                     </div>
                   ))}
                 </div>
+                <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800/80">
+                  <span className="text-[11px] font-mono text-zinc-400">
+                    Want real-time 60fps track map, all 22 cars, 24 mini-sectors, FIA Radio &amp; Telemetry traces?
+                  </span>
+                  <Link href="/pro/live-timing">
+                    <Button variant="racing" size="sm" className="text-xs font-mono gap-1.5 shadow-md shadow-racing-red/30">
+                      <Zap className="w-3.5 h-3.5 fill-white" />
+                      <span>Open Live 60fps Tracker &amp; Timing (Pro)</span>
+                    </Button>
+                  </Link>
+                </div>
               </div>
             )}
           </section>

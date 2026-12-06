@@ -7,8 +7,31 @@ import { useSubscription } from "@/hooks/use-subscription";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ProBadge } from "@/components/layout/pro-badge";
-import { Zap, ShieldCheck, Lock, ArrowRight, Sparkles, Activity, Layers, BarChart2, Loader2 } from "lucide-react";
+import {
+  Zap,
+  ShieldCheck,
+  Lock,
+  ArrowRight,
+  Sparkles,
+  Activity,
+  Layers,
+  BarChart2,
+  Loader2,
+  Tv,
+  Radio,
+  CheckCircle2,
+} from "lucide-react";
 import { dodo } from "@/lib/dodo/client";
+import { PRO_SUITE_FEATURES } from "@/lib/pro-features";
+
+const PRO_GATE_ICONS: Record<string, typeof Activity> = {
+  "live-timing": Tv,
+  telemetry: Activity,
+  laps: BarChart2,
+  strategy: Layers,
+  replay: Radio,
+  predictor: Sparkles,
+};
 
 interface ProGateProps {
   children: ReactNode;
@@ -75,13 +98,13 @@ export function ProGate({
         {/* Ambient glow */}
         <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-96 h-96 bg-racing-red/10 rounded-full blur-3xl pointer-events-none" />
 
-        <div className="relative max-w-xl mx-auto space-y-5">
+        <div className="relative max-w-4xl mx-auto space-y-6">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-zinc-800/80 border border-zinc-700/60 text-xs font-mono text-zinc-300">
             <Lock className="w-3.5 h-3.5 text-racing-red" />
-            <span>PRO SUBSCRIBER ACCESS ONLY</span>
+            <span>PRO SUBSCRIBER ACCESS ONLY • ALL 6 TOOLS INCLUDED</span>
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-2 max-w-2xl mx-auto">
             <div className="flex items-center justify-center gap-2">
               <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">{title}</h2>
               <ProBadge />
@@ -89,22 +112,28 @@ export function ProGate({
             <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">{description}</p>
           </div>
 
-          {/* Value Highlights */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left py-1">
-            <div className="flex items-start gap-2.5 p-3 rounded-lg bg-carbon-950/80 border border-zinc-800/60 text-xs font-mono">
-              <Zap className="w-4 h-4 text-racing-red shrink-0 mt-0.5" />
-              <div>
-                <span className="font-semibold text-zinc-200 block">Telemetry Comparison</span>
-                <span className="text-zinc-500">Speed, throttle, brake &amp; gear traces.</span>
-              </div>
-            </div>
-            <div className="flex items-start gap-2.5 p-3 rounded-lg bg-carbon-950/80 border border-zinc-800/60 text-xs font-mono">
-              <Sparkles className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-              <div>
-                <span className="font-semibold text-zinc-200 block">Tyre Strategy Engine</span>
-                <span className="text-zinc-500">Stint degradation &amp; pit stop windows.</span>
-              </div>
-            </div>
+          {/* Complete 6-Tool Pro Suite Value Breakdown */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-left py-2">
+            {PRO_SUITE_FEATURES.map((feat) => {
+              const Icon = PRO_GATE_ICONS[feat.id] || Activity;
+              return (
+                <div
+                  key={feat.id}
+                  className="p-3.5 rounded-xl bg-carbon-950/90 border border-zinc-800/80 space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Icon className={`w-4 h-4 shrink-0 ${feat.accentColor}`} />
+                      <span className="text-xs font-bold text-zinc-100">{feat.shortTitle}</span>
+                    </div>
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                  </div>
+                  <p className="text-[11px] font-mono text-zinc-400 leading-snug">
+                    {feat.benefits.join(" • ")}
+                  </p>
+                </div>
+              );
+            })}
           </div>
 
           {/* Pricing CTA */}

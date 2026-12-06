@@ -4,10 +4,11 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter }
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ProBadge } from "@/components/layout/pro-badge";
-import { Check, Zap } from "lucide-react";
+import { Check, Zap, ArrowRight, CheckCircle2 } from "lucide-react";
 import { SubscribeButton } from "@/components/pro/subscribe-button";
 import { QuickAnswer } from "@/components/ui/quick-answer";
 import { FAQAccordion } from "@/components/ui/faq-accordion";
+import { PRO_SUITE_FEATURES } from "@/lib/pro-features";
 
 export const revalidate = 86400; // Static revalidation daily
 
@@ -245,31 +246,31 @@ export default function PricingPage() {
               </CardHeader>
 
               <CardContent className="space-y-3 text-xs">
-                <div className="font-semibold text-zinc-200">Everything in Free, plus:</div>
+                <div className="font-semibold text-zinc-200">Everything in Free, plus all 6 Pro Tools:</div>
                 <ul className="space-y-2.5 text-zinc-300">
                   <li className="flex items-center gap-2 font-medium">
                     <Check className="w-4 h-4 text-amber-400 shrink-0" />
-                    Lap-by-Lap Synchronized Telemetry Overlays
+                    Real-Time SSE Live Timing &amp; 60fps Circuit Tracker
                   </li>
                   <li className="flex items-center gap-2 font-medium">
                     <Check className="w-4 h-4 text-amber-400 shrink-0" />
-                    Tyre Stint Degradation Curves &amp; Cliff Analysis
+                    24 Mini-Sectors, FIA Race Control &amp; Driver Team Radio
                   </li>
                   <li className="flex items-center gap-2 font-medium">
                     <Check className="w-4 h-4 text-amber-400 shrink-0" />
-                    Interactive Session Replay Timing Tower
+                    Lap-by-Lap Synchronized Telemetry Overlays (Speed/Throttle/Brake)
                   </li>
                   <li className="flex items-center gap-2 font-medium">
                     <Check className="w-4 h-4 text-amber-400 shrink-0" />
-                    Monte Carlo Race Outcome &amp; Podium Predictor
+                    Lap Pace Consistency &amp; Outlier-Filtered Sector Analytics
                   </li>
                   <li className="flex items-center gap-2 font-medium">
                     <Check className="w-4 h-4 text-amber-400 shrink-0" />
-                    Pit Stop Window &amp; Undercut Optimizer
+                    Tyre Stint Degradation Curves &amp; Undercut Pit Window Engine
                   </li>
                   <li className="flex items-center gap-2 font-medium">
                     <Check className="w-4 h-4 text-amber-400 shrink-0" />
-                    Self-Service Customer Billing &amp; Subscriptions
+                    Interactive Session Replay Tower &amp; Monte Carlo Predictor
                   </li>
                 </ul>
               </CardContent>
@@ -280,6 +281,50 @@ export default function PricingPage() {
             </CardFooter>
           </Card>
         </div>
+
+        {/* Complete 6-Tool Pro Breakdown */}
+        <section id="pro-suite" className="space-y-6 pt-4">
+          <div className="text-center space-y-2 max-w-2xl mx-auto">
+            <Badge variant="outline" className="text-xs font-mono">INSIDE PRO ANALYTICS</Badge>
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+              Every Tool Unlocked With Your $9.99/mo Subscription
+            </h2>
+            <p className="text-xs text-zinc-400">
+              One flat subscription unlocks all six engineering telemetry suites across every 2026 Grand Prix weekend.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {PRO_SUITE_FEATURES.map((feat) => (
+              <Card key={feat.id} className="border-zinc-800 bg-carbon-900/90 flex flex-col justify-between">
+                <CardContent className="p-5 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className={`text-[10px] font-mono font-bold uppercase ${feat.accentColor}`}>
+                      {feat.badge}
+                    </span>
+                    <ProBadge />
+                  </div>
+                  <h3 className="text-base font-bold text-white">{feat.title}</h3>
+                  <p className="text-xs text-zinc-400 leading-relaxed">{feat.tagline}</p>
+                  <ul className="space-y-1 text-[11px] font-mono text-zinc-300 pt-2 border-t border-zinc-800/80">
+                    {feat.benefits.map((b) => (
+                      <li key={b} className="flex items-center gap-1.5">
+                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                        <span>{b}</span>
+                      </li>
+                    ))}
+                  </ul>
+                  <Link href={feat.href} className="block pt-1">
+                    <Button variant="ghost" size="sm" className="w-full justify-between text-xs font-mono text-zinc-300 hover:text-white px-0">
+                      <span>Preview {feat.shortTitle}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Button>
+                  </Link>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        </section>
 
         {/* Support Notice */}
         <p className="text-center text-xs text-zinc-400 font-mono">
