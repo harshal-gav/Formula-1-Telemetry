@@ -30,11 +30,17 @@ async function main() {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
 
-  const browser = await chromium.launch({ headless: false, slowMo: 100 });
+  const browser = await chromium.launch({
+    headless: false,
+    slowMo: 100,
+    args: ["--disable-blink-features=AutomationControlled"],
+  });
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
-    userAgent:
-      "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    locale: "en-US",
+  });
+  await context.addInitScript(() => {
+    Object.defineProperty(navigator, "webdriver", { get: () => undefined });
   });
   const page = await context.newPage();
 
@@ -48,7 +54,7 @@ async function main() {
       .waitForURL(
         (u) => {
           const s = u.toString();
-          return s.includes("/feed") || s.includes("/company");
+          return s.includes("/feed") || s.includes("/company") || s.includes("/mynetwork");
         },
         { timeout: 300000 }
       )
@@ -62,11 +68,30 @@ async function main() {
   ]);
 
   await page.waitForTimeout(3000).catch(() => {});
-  await context.storageState({ path: AUTH_FILE });
+  const rawState = await context.storageState();
   await browser.close();
 
-  console.log(`\n✅ Saved LinkedIn browser session to ${AUTH_FILE}`);
-  console.log("Copy its entire JSON contents into GitHub Secret: LINKEDIN_AUTH_JSON\n");
+  // Strip third-party ad-tracker cookies to keep LINKEDIN_AUTH_JSON small and clean for GitHub Secrets
+  const linkedinCookies = (rawState.cookies || []).filter((c) =>
+    c.domain?.includes("linkedin.com")
+  );
+  const linkedinOrigins = (rawState.origins || []).filter((o) =>
+    o.origin?.includes("linkedin.com")
+  );
+  const compactState = {
+    cookies: linkedinCookies,
+    origins: linkedinOrigins,
+  };
+  fs.writeFileSync(AUTH_FILE, JSON.stringify(compactState));
+
+  const liAtCookie = linkedinCookies.find((c) => c.name === "li_at");
+  if (!liAtCookie) {
+    console.warn("\n⚠️  Warning: `li_at` session cookie was not found! Login may not have completed.");
+  } else {
+    console.log(`\n✅ Saved LinkedIn browser session (${linkedinCookies.length} LinkedIn cookies) to ${AUTH_FILE}`);
+  }
+  console.log("Copy its entire JSON contents into GitHub Secret: LINKEDIN_AUTH_JSON");
+  console.log("(Tip: single-line or base64-encoded JSON also works in LINKEDIN_AUTH_JSON, or you can set LINKEDIN_LI_AT to the li_at cookie value.)\n");
 }
 
 main().catch((err) => {

@@ -24,6 +24,7 @@ on:
 jobs:
   post-to-linkedin:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - name: Checkout repository
@@ -34,12 +35,14 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Install Playwright Chromium (only when LINKEDIN_AUTH_JSON is set)
-        if: ${{ inputs.dry_run != true }}
+      - name: Install Playwright Chromium (only when browser session secret is set)
+        if: ${{ inputs.dry_run != true && inputs.target != 'personal' }}
         env:
           LINKEDIN_AUTH_JSON: ${{ secrets.LINKEDIN_AUTH_JSON }}
+          LINKEDIN_AUTH_DATA: ${{ secrets.LINKEDIN_AUTH_DATA }}
+          LINKEDIN_LI_AT: ${{ secrets.LINKEDIN_LI_AT }}
         run: |
-          if [ -n "$LINKEDIN_AUTH_JSON" ]; then
+          if [ -n "$LINKEDIN_AUTH_JSON" ] || [ -n "$LINKEDIN_AUTH_DATA" ] || [ -n "$LINKEDIN_LI_AT" ]; then
             npm install --no-save playwright && npx playwright install --with-deps chromium
           fi
 
@@ -56,6 +59,8 @@ jobs:
           LINKEDIN_PERSON_ID_3: ${{ secrets.LINKEDIN_PERSON_ID_3 }}
           LINKEDIN_ORG_ID_3: ${{ secrets.LINKEDIN_ORG_ID_3 }}
           LINKEDIN_AUTH_JSON: ${{ secrets.LINKEDIN_AUTH_JSON }}
+          LINKEDIN_AUTH_DATA: ${{ secrets.LINKEDIN_AUTH_DATA }}
+          LINKEDIN_LI_AT: ${{ secrets.LINKEDIN_LI_AT }}
           LINKEDIN_COMPANY_URL: ${{ secrets.LINKEDIN_COMPANY_URL }}
           LINKEDIN_COMPANY_ORG_IDS: ${{ secrets.LINKEDIN_COMPANY_ORG_IDS }}
           LINKEDIN_TARGET: ${{ inputs.target || 'all' }}
@@ -65,3 +70,12 @@ jobs:
           else
             node scripts/post-to-linkedin.mjs
           fi
+
+      - name: Upload Playwright debug screenshots on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linkedin-debug-screenshots
+          path: artifacts/linkedin-debug/
+          if-no-files-found: ignore
+          retention-days: 7

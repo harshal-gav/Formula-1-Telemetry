@@ -8,3 +8,4 @@ out
 *.log
 /data/
 data/linkedin-auth.json
+artifacts/

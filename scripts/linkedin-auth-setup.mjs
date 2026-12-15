@@ -92,9 +92,37 @@ rl.question("3. Paste the full redirect URL here: ", async (pasted) => {
       }
     } catch {}
 
+    const orgIds = [];
+    try {
+      const aclRes = await fetch(
+        "https://api.linkedin.com/rest/organizationAcls?q=roleAssignee&role=ADMINISTRATOR&state=APPROVED",
+        {
+          headers: {
+            Authorization: `Bearer ${tokenData.access_token}`,
+            "X-Restli-Protocol-Version": "2.0.0",
+            "LinkedIn-Version": "202608",
+          },
+        }
+      );
+      if (aclRes.ok) {
+        const aclData = await aclRes.json();
+        for (const el of aclData.elements || []) {
+          const match = String(el.organization || "").match(/urn:li:organization:(\d+)/);
+          if (match) orgIds.push(match[1]);
+        }
+      }
+    } catch {}
+
     console.log("\n✅ LinkedIn OAuth Success!");
     console.log(`LINKEDIN_ACCESS_TOKEN=${tokenData.access_token}`);
     console.log(`LINKEDIN_PERSON_ID=${memberId}`);
+    if (orgIds.length > 0) {
+      console.log(`LINKEDIN_ORG_ID=${orgIds.join(",")}`);
+    } else if (process.argv.includes("--org")) {
+      console.log(
+        "ℹ️  No administered organizations returned (ensure Community Management API is enabled in LinkedIn Developer Portal)."
+      );
+    }
     console.log(`Expires in ~${Math.round((tokenData.expires_in || 5184000) / 86400)} days\n`);
   } catch (err) {
     console.error("\n❌ Failed:", err.message);
