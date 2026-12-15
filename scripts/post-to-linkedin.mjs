@@ -318,7 +318,7 @@ async function generatePost(f1Context) {
   const idx =
     FORCED_THEME_INDEX !== null && Number.isFinite(FORCED_THEME_INDEX)
       ? Math.abs(FORCED_THEME_INDEX) % CREATIVE_THEMES.length
-      : new Date().getUTCHours() % CREATIVE_THEMES.length;
+      : (Math.floor(Date.now() / 86400000) + new Date().getUTCHours()) % CREATIVE_THEMES.length;
   const theme = CREATIVE_THEMES[idx];
   const salt = Math.floor(Math.random() * 900000 + 100000);
 
