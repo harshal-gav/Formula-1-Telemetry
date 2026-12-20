@@ -69,73 +69,152 @@ const DEFAULT_HASHTAGS = [
   "#Formula1",
   "#F1",
   "#F1Telemetry",
-  "#Motorsports",
-  "#DataAnalytics",
-  "#F12026",
-  "#GrandPrix",
   "#RaceStrategy",
+  "#MotorsportAnalytics",
+];
+
+const POST_FORMATS = [
+  {
+    name: "TV Broadcast Myth vs Pitwall Reality",
+    instructions:
+      "Open by calling out a specific detail TV broadcasts hide or oversimplify. Contrast what casual viewers see with what real telemetry reveals using 2-3 live 2026 stats, then bridge naturally into how Formula1Telemetry.com Pro exposes that exact edge.",
+  },
+  {
+    name: "Lap-by-Lap Micro-Story",
+    instructions:
+      "Walk the reader through a gripping single-lap or pit-window moment in 3-4 short punchy paragraphs - braking zone, apex throttle trace, tyre delta, and outcome - then invite them to inspect the same channels in Formula1Telemetry.com Pro.",
+  },
+  {
+    name: "Surprising Numbers Breakdown",
+    instructions:
+      "Lead with 2 contrasting 2026 numbers from the live championship or latest speed trap that make an F1 fan stop and double-check. Break down why those numbers happened in 3 crisp points, then bridge to the Pro Pitwall Suite.",
+  },
+  {
+    name: "Contrarian Engineering Hot Take",
+    instructions:
+      "Open with a bold, defensible motorsport engineering opinion about 2026 pace, overtaking, or pit strategy. Back it up with real telemetry concepts and live 2026 standings data, then ask F1 fans whether they agree in the comments.",
+  },
+  {
+    name: "Head-to-Head Driver & Constructor Duel",
+    instructions:
+      "Pit two 2026 contenders against each other using their real points/wins/team context. Explain why championship points alone hide where tenths are won on throttle, braking, and tyre wear - and how to inspect the duel live.",
+  },
+  {
+    name: "Pitwall Strategy Dilemma",
+    instructions:
+      "Put the reader in the race engineer seat facing a tight undercut vs overcut or tyre-cliff decision. Show how real-time mini-sectors, degradation slopes, and Monte Carlo odds settle the call in seconds.",
+  },
+  {
+    name: "Founder / Pitwall Builder Insight",
+    instructions:
+      "Write from the perspective of building pitwall-grade F1 telemetry for everyday fans - why paying $9.99/month for all 6 pro tools beats guessing from 3 broadcast sectors, highlighting free paddock access as the zero-friction starting point.",
+  },
 ];
 
 const CREATIVE_THEMES = [
   {
-    name: "Speed, Throttle & Braking Telemetry Overlays",
-    ctaLabel: "Explore free 2026 race telemetry & standings:",
-    ctaUrl: SITE_URL,
-    hookExamples: [
-      "Want to see the exact meter where an F1 driver brakes later or gets back on throttle earlier? Formula1Telemetry.com puts pitwall telemetry in your browser! 🏎️📊⚡",
+    name: "Dual-Car ECU Telemetry Overlays",
+    ctaLabel: "Inspect live driver speed, throttle & brake overlays + unlock Pro for $9.99/mo:",
+    ctaUrl: `${SITE_URL}/pro/telemetry`,
+    hookAngles: [
+      "Most F1 overtakes are already won 150 meters before the corner.",
+      "Two drivers can set nearly identical lap times and drive the corner completely differently.",
+      "Speed traps never tell you who actually won the straight - throttle trace does.",
+      "Chasing 0.2s a lap in 2026 comes down to braking meters and exit traction.",
     ],
     angle:
-      "Fans watch Grand Prix broadcasts without seeing where lap time is actually won. Formula 1 Telemetry overlays high-frequency ECU Speed, Throttle %, Brake load, Gear, and RPM traces for any two drivers side-by-side.",
+      "Compare any two drivers distance-for-distance across Speed, Throttle %, Brake pressure, Gear shifts, and RPM. Highlight how Pro exposes exact braking-point meter deltas and corner-exit traction.",
   },
   {
-    name: "Head-to-Head Teammate & Championship Rivals",
-    ctaLabel: "Compare 2026 F1 drivers head-to-head:",
-    ctaUrl: `${SITE_URL}/compare`,
-    hookExamples: [
-      "Who carries more apex speed in 2026 - Kimi Antonelli, Max Verstappen, Lewis Hamilton, or Lando Norris? Check real telemetry deltas on Formula1Telemetry.com! 🔥🏁📈",
+    name: "Pitwall Live Timing, 24 Mini-Sectors & 60fps GPS Tracker",
+    ctaLabel: "Watch every GP on the 60fps pitwall tracker - unlock Pro for $9.99/mo:",
+    ctaUrl: `${SITE_URL}/pro/live-timing`,
+    hookAngles: [
+      "TV broadcasts show 3 sectors. Real F1 pitwalls watch 24.",
+      "By the time the broadcast graphic updates, the undercut window has already closed.",
+      "Watching 22 F1 cars at 60fps on a live GPS map changes how you watch Sundays forever.",
+      "Purple sector on TV? Half the story is hidden inside the 24 micro-sectors.",
     ],
     angle:
-      "Teammate telemetry removes car differences and exposes pure driver braking confidence and throttle aggression. Compare 2026 rivals and teammates directly on Formula1Telemetry.com.",
-  },
-  {
-    name: "Live Timing Console, 24 Mini-Sectors & Track Map",
-    ctaLabel: "Check the live 2026 F1 calendar & timing center:",
-    ctaUrl: `${SITE_URL}/races`,
-    hookExamples: [
-      "Broadcast timing only shows 3 sectors - real F1 race engineers track 24 purple and green mini-sectors live on Formula1Telemetry.com! ⏱️🟣🚀",
-    ],
-    angle:
-      "Follow Grand Prix weekends with a real-time pitwall timing console featuring 24 micro-sectors per lap, tyre age tracking, pit lane windows, GPS track positions, Race Control flags, and team radio.",
+      "Showcase the sub-second Pitwall Live Timing Console: 24 purple/green/yellow mini-sectors per lap, 60fps GPS car tracker, live FIA Race Control messages, and team radio clips.",
   },
   {
     name: "Tyre Degradation Curves & Undercut Strategy",
-    ctaLabel: "Read our F1 tyre degradation & undercut guides:",
-    ctaUrl: `${SITE_URL}/guides/tyre-degradation-models-explained`,
-    hookExamples: [
-      "Why does a 1-lap undercut overtake cars on track? See how Soft, Medium, and Hard tyre degradation curves work on Formula1Telemetry.com! 🔴🟡🏁",
+    ctaLabel: "Model tyre cliffs & undercut windows - unlock the Pro Suite for $9.99/mo:",
+    ctaUrl: `${SITE_URL}/pro/strategy`,
+    hookAngles: [
+      "A 1-lap undercut should not beat a faster car on track - until you see the thermal cliff.",
+      "Soft vs Medium vs Hard is rarely about peak grip. It is about seconds lost per lap after lap 12.",
+      "Pit walls win Grands Prix three laps before the driver ever enters pit lane.",
+      "Fresh air + new rubber beats track position more often than fans think.",
     ],
     angle:
-      "Understand mechanical wear vs thermal cliffs, fuel-corrected lap decay, pit transit deltas, and how strategists time race-winning undercuts and overcuts.",
+      "Explain fuel-corrected lap decay, Soft/Medium/Hard degradation slope in s/lap, thermal cliffs, and how Pro predicts optimal pit undercut windows.",
   },
   {
-    name: "2026 Constructors, Active Aero & Race Predictor",
-    ctaLabel: "View all 11 2026 F1 constructors & live standings:",
-    ctaUrl: `${SITE_URL}/teams`,
-    hookExamples: [
-      "From Mercedes and Ferrari to newcomers Audi and Cadillac - analyze all 11 constructors and 2026 F1 telemetry specs on Formula1Telemetry.com! 🏆⚙️🔥",
+    name: "AI Monte Carlo Grand Prix Predictor",
+    ctaLabel: "Run live race win & podium simulations - unlock Pro for $9.99/mo:",
+    ctaUrl: `${SITE_URL}/pro/predictor`,
+    hookAngles: [
+      "Qualifying pole does not win half as many races as fans assume when Safety Car odds spike.",
+      "Championship tables look backwards. Race strategists simulate Sunday 10,000 times before lights out.",
+      "Track overtaking difficulty changes podium math more than raw one-lap pace.",
+      "How do you price a Safety Car window into a Sunday win probability?",
     ],
     angle:
-      "Explore 2026 chassis specs, 50/50 hybrid electrical MGU-K active aerodynamics, championship standings, and 10,000-run Monte Carlo race win probabilities.",
+      "Highlight the AI Grand Prix Outcome Predictor calibrated on qualifying grids, circuit overtaking factors, and Safety Car history to forecast Win, Podium, and Top-10 odds.",
   },
   {
-    name: "60fps Live Circuit GPS Map & Session Replay Tower",
-    ctaLabel: "Follow every 2026 Grand Prix live at the top of:",
-    ctaUrl: `${SITE_URL}/pro/live-timing`,
-    hookExamples: [
-      "Watch all 22 F1 cars glide smoothly at 60fps around every circuit corner alongside live SSE mini-sectors and Race Control on Formula1Telemetry.com! 🏎️💨🗺️",
+    name: "Interactive 4x Session Replay Tower",
+    ctaLabel: "Replay every lap, pit stop & overtake at 4x speed - unlock Pro for $9.99/mo:",
+    ctaUrl: `${SITE_URL}/pro/replay`,
+    hookAngles: [
+      "You missed the real race-winning move on Lap 19 because the TV director cut to the pit wall.",
+      "If you only watch live broadcasts, you miss 80% of midfield strategy battles.",
+      "Scrubbing a Grand Prix lap-by-lap at 4x speed exposes every covert pit cycle.",
+      "Every overtake starts 5 laps earlier in the interval timing column.",
     ],
     angle:
-      "Track live car positions along authentic GPS circuit layouts, inspect pit window deltas, replay any lap at up to 4x speed, and stream driver team radio clips.",
+      "Show how the Interactive Session Replay Tower lets fans scrub any race or qualifying session from Lap 1 to the chequered flag at 1x, 2x, or 4x speed.",
+  },
+  {
+    name: "2026 Driver Showdown & 11-Constructor Pace Gap",
+    ctaLabel: "Compare 2026 drivers free & upgrade to full telemetry for $9.99/mo:",
+    ctaUrl: `${SITE_URL}/compare`,
+    hookAngles: [
+      "Look past the points table - 2026 teammate pace gaps tell a wilder story.",
+      "With 11 constructors on the 2026 grid including Audi and Cadillac, midfield margins are razor thin.",
+      "Ten wins vs five wins does not capture how close 2026 qualifying pace really is.",
+      "Active aero and 50/50 hybrid power split changed where drivers carry apex speed in 2026.",
+    ],
+    angle:
+      "Invite F1 fans to compare any two 2026 drivers or constructors free on Formula1Telemetry.com, then unlock full ECU telemetry overlays and stint pace distributions with Pro.",
+  },
+  {
+    name: "Latest Grand Prix Telemetry & Speed Trap Spotlight",
+    ctaLabel: "Dive into the full race breakdown & unlock Pro Telemetry for $9.99/mo:",
+    ctaUrl: (ctx) => `${SITE_URL}/races/${ctx.focusRound}`,
+    hookAngles: [
+      "The final classification hides the real turning point of the weekend.",
+      "339 km/h through the speed trap is only half of why that stint worked.",
+      "One decisive stint flipped the entire weekend narrative.",
+      "Look closely at the winning lap time vs fastest lap delta from the last round.",
+    ],
+    angle:
+      "Spotlight the latest or upcoming 2026 Grand Prix circuit benchmarks, speed traps, winning pace, and how Pro tools unpack the weekend telemetry.",
+  },
+  {
+    name: "All 6 Pitwall Tools for $9.99/Month Offer",
+    ctaLabel: "Unlock all 6 Pro Pitwall Tools for $9.99/mo - cancel anytime, 14-day guarantee:",
+    ctaUrl: `${SITE_URL}/pricing`,
+    hookAngles: [
+      "Watching Formula 1 without telemetry is like reading a stock chart without volume.",
+      "Free F1 standings tell you who won. Telemetry shows you how they pulled 0.4s in two corners.",
+      "You do not need a paddock pass to see real car telemetry, tyre curves, and 24 mini-sectors.",
+      "Built for F1 fans who obsess over braking meters, pit windows, and lap-time deltas.",
+    ],
+    angle:
+      "Directly pitch the value gap between passive TV viewing and unlocking all 6 Pro Pitwall tools for $9.99/month - cancel anytime, 14-day refund policy, plus $0 Free Paddock access.",
   },
 ];
 
@@ -144,16 +223,34 @@ async function fetchLiveF1Context() {
     season: 2026,
     leaderName: "Andrea Kimi Antonelli",
     leaderTeam: "Mercedes",
-    leaderPoints: 427,
+    leaderPoints: 442,
+    leaderWins: 10,
     p2Name: "Max Verstappen",
-    p2Points: 316,
+    p2Team: "Red Bull",
+    p2Points: 341,
+    p2Wins: 5,
+    p3Name: "George Russell",
+    p3Team: "Mercedes",
+    p3Points: 294,
+    p4Name: "Lando Norris",
+    p4Team: "McLaren",
+    p4Points: 284,
     p1Constructor: "Mercedes",
-    p1ConstructorPts: 709,
+    p1ConstructorPts: 736,
+    p2Constructor: "Ferrari",
+    p2ConstructorPts: 545,
     focusRaceName: "Abu Dhabi Grand Prix",
     focusRound: 23,
+    focusCircuit: "Yas Marina Circuit",
     focusStatusDetail: "2026 Championship Season Finale at Yas Marina Circuit",
-    latestWinnerName: "Andrea Kimi Antonelli",
-    latestWinnerRace: "Qatar Grand Prix",
+    focusTopSpeedKmH: 339,
+    focusTotalLaps: 58,
+    focusLapDistanceMeters: 5281,
+    latestWinnerName: "Max Verstappen",
+    latestWinnerTeam: "Red Bull",
+    latestWinnerRace: "Abu Dhabi Grand Prix",
+    latestWinningTime: "1:27:36.635",
+    latestFastestLap: "Max Verstappen - 1:27.335",
   };
 
   try {
@@ -166,7 +263,10 @@ async function fetchLiveF1Context() {
 
     const d1 = data?.standings?.drivers?.[0];
     const d2 = data?.standings?.drivers?.[1];
+    const d3 = data?.standings?.drivers?.[2];
+    const d4 = data?.standings?.drivers?.[3];
     const c1 = data?.standings?.constructors?.[0];
+    const c2 = data?.standings?.constructors?.[1];
     const races = Array.isArray(data?.races) ? data.races : [];
     const liveOrUpcoming =
       races.find((r) => r.status === "live") ||
@@ -174,107 +274,149 @@ async function fetchLiveF1Context() {
       races[races.length - 1];
     const completed = races.filter((r) => r.status === "completed" && r.winner);
     const lastCompleted = completed[completed.length - 1];
+    const spotlightRace = liveOrUpcoming || lastCompleted;
+    const isSeasonComplete =
+      races.length > 0 && completed.length === races.length && spotlightRace?.status === "completed";
+    const seasonStageNote = isSeasonComplete
+      ? `2026 Season Complete - All ${races.length} rounds finished (${c1?.name || fallback.p1Constructor} won Constructors, ${d1?.name || fallback.leaderName} won Drivers)`
+      : `Round ${spotlightRace?.round || fallback.focusRound} of ${races.length || 23} (${spotlightRace?.weekendLabel || spotlightRace?.status || "ACTIVE"})`;
 
     return {
       season: data?.season || 2026,
+      seasonStageNote,
+      isSeasonComplete,
       leaderName: d1?.name || fallback.leaderName,
       leaderTeam: d1?.constructor || fallback.leaderTeam,
       leaderPoints: d1?.points ?? fallback.leaderPoints,
+      leaderWins: d1?.wins ?? fallback.leaderWins,
       p2Name: d2?.name || fallback.p2Name,
+      p2Team: d2?.constructor || fallback.p2Team,
       p2Points: d2?.points ?? fallback.p2Points,
+      p2Wins: d2?.wins ?? fallback.p2Wins,
+      p3Name: d3?.name || fallback.p3Name,
+      p3Team: d3?.constructor || fallback.p3Team,
+      p3Points: d3?.points ?? fallback.p3Points,
+      p4Name: d4?.name || fallback.p4Name,
+      p4Team: d4?.constructor || fallback.p4Team,
+      p4Points: d4?.points ?? fallback.p4Points,
       p1Constructor: c1?.name || fallback.p1Constructor,
       p1ConstructorPts: c1?.points ?? fallback.p1ConstructorPts,
-      focusRaceName: liveOrUpcoming?.name || fallback.focusRaceName,
-      focusRound: liveOrUpcoming?.round || fallback.focusRound,
+      p2Constructor: c2?.name || fallback.p2Constructor,
+      p2ConstructorPts: c2?.points ?? fallback.p2ConstructorPts,
+      focusRaceName: spotlightRace?.name || fallback.focusRaceName,
+      focusRound: spotlightRace?.round || fallback.focusRound,
+      focusCircuit: spotlightRace?.circuit || fallback.focusCircuit,
       focusStatusDetail:
-        liveOrUpcoming?.weekendDetail ||
-        liveOrUpcoming?.circuit ||
+        spotlightRace?.weekendDetail ||
+        spotlightRace?.circuit ||
         fallback.focusStatusDetail,
+      focusTopSpeedKmH: spotlightRace?.topSpeedTrapKmH ?? fallback.focusTopSpeedKmH,
+      focusTotalLaps: spotlightRace?.totalLaps ?? fallback.focusTotalLaps,
+      focusLapDistanceMeters: spotlightRace?.lapDistanceMeters ?? fallback.focusLapDistanceMeters,
       latestWinnerName: lastCompleted?.winner || fallback.latestWinnerName,
+      latestWinnerTeam: lastCompleted?.winningTeam || fallback.latestWinnerTeam,
       latestWinnerRace: lastCompleted?.name || fallback.latestWinnerRace,
+      latestWinningTime: lastCompleted?.winningTime || fallback.latestWinningTime,
+      latestFastestLap: sanitizeForLinkedIn(lastCompleted?.fastestLap || fallback.latestFastestLap),
     };
   } catch {
-    return fallback;
+    return {
+      ...fallback,
+      seasonStageNote: "2026 Championship Season Finale at Yas Marina Circuit",
+      isSeasonComplete: true,
+    };
   }
 }
 
-function buildPrompt(theme, f1Context, isLong, randomSalt) {
-  const lengthRule = isLong ? "1100 to 1450 characters" : "750 to 950 characters";
+function resolveThemeCtaUrl(theme, f1Context) {
+  return typeof theme.ctaUrl === "function" ? theme.ctaUrl(f1Context) : theme.ctaUrl;
+}
 
-  return `You are a Formula 1 race engineer, motorsport content creator, and SaaS founder writing a high-engagement LinkedIn post for Formula1Telemetry.com.
+function buildPrompt(theme, postFormat, hookIdea, f1Context, isLong, randomSalt) {
+  const lengthRule = isLong ? "800 to 1050 characters" : "550 to 750 characters";
+  const ctaUrl = resolveThemeCtaUrl(theme, f1Context);
+  const pointsGap = Math.max(0, Number(f1Context.leaderPoints) - Number(f1Context.p2Points));
 
-Write an ENGAGING, EMOJI-RICH LinkedIn post (${lengthRule}) highlighting both the free paddock analytics and the $9.99/month Pro Telemetry Suite on Formula1Telemetry.com.
+  return `You are a sharp Formula 1 race strategist and SaaS founder writing a punchy, scroll-stopping LinkedIn post for F1 fans, motorsport engineers, and data analysts.
 
-LIVE ${f1Context.season} F1 CONTEXT TO WEAVE IN ACCURATELY:
-- Championship Leader: ${f1Context.leaderName} driving for ${f1Context.leaderTeam} with ${f1Context.leaderPoints} pts, ahead of ${f1Context.p2Name} with ${f1Context.p2Points} pts
-- Constructors Leader: ${f1Context.p1Constructor} with ${f1Context.p1ConstructorPts} pts
-- Latest Race Result: ${f1Context.latestWinnerName} won the ${f1Context.latestWinnerRace}
-- Current Spotlight Round: Round ${f1Context.focusRound} ${f1Context.focusRaceName} - ${f1Context.focusStatusDetail}
+GOAL: Maximize LinkedIn impressions ("See more" clicks + real comments) AND turn curious readers into Formula 1 Telemetry Pro subscribers ($9.99/mo).
 
-TODAY'S CONTENT ANGLE:
-- Topic: ${theme.name}
-- Core Insight: ${theme.angle}
-- Example First Line Style: ${theme.hookExamples[0]}
-(Variety key: ${randomSalt} - do not output this number)
+VERIFIED LIVE ${f1Context.season} F1 DATA (use ONLY facts from below - NEVER invent fake lap deltas, corner numbers, or unverified driver telemetry claims):
+- Championship Status: ${f1Context.seasonStageNote}
+- P1 ${f1Context.leaderName} - ${f1Context.leaderTeam}: ${f1Context.leaderPoints} pts, ${f1Context.leaderWins} wins (${pointsGap} pts ahead of P2)
+- P2 ${f1Context.p2Name} - ${f1Context.p2Team}: ${f1Context.p2Points} pts, ${f1Context.p2Wins} wins
+- P3 ${f1Context.p3Name} - ${f1Context.p3Team}: ${f1Context.p3Points} pts | P4 ${f1Context.p4Name} - ${f1Context.p4Team}: ${f1Context.p4Points} pts
+- Constructors: ${f1Context.p1Constructor} ${f1Context.p1ConstructorPts} pts vs ${f1Context.p2Constructor} ${f1Context.p2ConstructorPts} pts
+- Latest GP Result: Round ${f1Context.focusRound} ${f1Context.latestWinnerRace} at ${f1Context.focusCircuit} - Winner: ${f1Context.latestWinnerName} - ${f1Context.latestWinnerTeam}, Winning Time: ${f1Context.latestWinningTime}, Speed Trap: ${f1Context.focusTopSpeedKmH} km/h, Fastest Lap: ${f1Context.latestFastestLap}, Distance: ${f1Context.focusTotalLaps} laps
 
-STRUCTURE TO FOLLOW:
-1. FIRST LINE: Single punchy hook containing "Formula1Telemetry.com" and Formula 1 telemetry / 2026 F1 insight plus 2-3 emojis. NO URLs in line 1.
-2. CONTEXT PARAGRAPH: Reference live ${f1Context.season} championship battle or Round ${f1Context.focusRound} ${f1Context.focusRaceName} so F1 fans stop scrolling.
-3. 3-4 SHORT SCANNABLE VALUE PILLARS (emoji + UPPERCASE LABEL + colon + insight):
-   - Free tier value: 23-round calendar, live standings, qualifying grids, 11 constructors, driver vs driver pace comparisons
-   - Pro tier value for $9.99/month: Live Timing Console with 24 mini-sectors, dual-driver ECU speed/throttle/brake overlays, tyre degradation curves, session replay tower, and AI Monte Carlo race predictor
-4. DETERMINISTIC ACTION LINKS (preserve exact URLs on their own lines):
-${theme.ctaLabel}
-${theme.ctaUrl}
+UNIQUE ANGLE FOR THIS RUN (Variety ID: ${randomSalt} - do not output this number):
+- Topic Focus: ${theme.name}
+- Product Capability: ${theme.angle}
+- Writing Format: ${postFormat.name} - ${postFormat.instructions}
+- Hook Inspiration (rewrite freshly in your own words, NEVER copy verbatim): ${hookIdea}
 
-⚡ Unlock Pro Telemetry & Live Timing:
-${SITE_URL}/pricing
-5. HASHTAGS: End with 8 F1 hashtags.
+STRICT COPYWRITING & CONVERSION STRUCTURE (${lengthRule} for the body):
+1. ABOVE-THE-FOLD HOOK (Lines 1-2, under 160 characters total):
+   - Spark instant F1 curiosity or debate so readers tap "See more".
+   - NEVER put "Formula1Telemetry.com", URLs, or a sales pitch in Lines 1-2.
+2. CRISP INSIGHT BODY (2-4 short paragraphs, 1-2 sentences each):
+   - Explain what TV graphics hide and what real telemetry reveals (e.g. speed, throttle %, brake pressure, 24 mini-sectors, s/lap tyre wear, or 10,000-run Monte Carlo race odds) anchored in the verified ${f1Context.season} numbers above.
+   - Match the chosen Writing Format naturally. Do NOT repeat robotic ALL-CAPS bullet templates.
+3. PUNCHY PRO BRIDGE (1 short paragraph):
+   - Spotlight why fans upgrade on Formula1Telemetry.com: explore 2026 standings and race hubs free, then unlock all 6 Pro Pitwall Tools for $9.99/month - cancel anytime with a 14-day refund guarantee.
+   - Mention only 1-2 hero Pro tools tied directly to today's Topic Focus instead of dumping a long checklist.
+4. NATURAL ENGAGEMENT QUESTION (1 line ending with ?):
+   - Ask a sharp F1 opinion question matched to the actual Championship Status above so fans reply in comments. Never write cheesy phrases like "Drop a comment below".
+5. DO NOT output URLs or hashtags - our publisher appends the single CTA link (${ctaUrl}) and 5 hashtags automatically.
 
 STRICT FORMATTING RULES FOR LINKEDIN API:
-- NEVER use parentheses inside post copy. Use dashes - or commas instead. LinkedIn API truncates on parentheses.
-- NEVER use Markdown formatting like **bold**, *italics*, backticks, [links], or HTML brackets < >.
-- Generous blank lines between paragraphs for mobile readability.
-- Output strictly inside delimiters:
+- NEVER use parentheses anywhere in post copy. Use dashes - or commas instead. LinkedIn API truncates on parentheses.
+- Write "$9.99/month" or "$9.99/mo" (never spell out "dollars").
+- NEVER use Markdown like **bold**, *italics*, backticks, [links], or HTML brackets < >.
+- Use 3-5 purposeful emojis across the post.
+- Keep proper punctuation including question marks ? on questions.
+- Output strictly between these exact markers:
 ===POST_START===
 [Post text here]
 ===POST_END===`;
 }
 
 function buildDeterministicFallbackPost(theme, f1Context) {
-  return `${theme.hookExamples[0]}
+  const hook = theme.hookAngles[Math.floor(Math.random() * theme.hookAngles.length)];
+  const pointsGap = Math.max(0, Number(f1Context.leaderPoints) - Number(f1Context.p2Points));
 
-The ${f1Context.season} Formula 1 championship battle is razor sharp - ${f1Context.leaderName} leads with ${f1Context.leaderPoints} pts ahead of ${f1Context.p2Name} at ${f1Context.p2Points} pts, while ${f1Context.p1Constructor} sets the constructors benchmark at ${f1Context.p1ConstructorPts} pts. Following ${f1Context.latestWinnerName}'s victory at the ${f1Context.latestWinnerRace}, all eyes turn to Round ${f1Context.focusRound} ${f1Context.focusRaceName}. 🏁⚡
+  return `${hook}
 
-Here is what engineers and F1 fans explore inside Formula1Telemetry.com: 👇🏎️
+Across ${f1Context.season}, ${f1Context.leaderName} holds a ${pointsGap}-point lead on ${f1Context.leaderPoints} pts over ${f1Context.p2Name} at ${f1Context.p2Points} pts, while ${f1Context.latestWinnerName} clocked ${f1Context.focusTopSpeedKmH} km/h in ${f1Context.latestWinnerRace}.
 
-📊 DUAL-DRIVER TELEMETRY OVERLAYS: Compare Speed, Throttle %, Brake pressure, Gear shifts, and Time Delta meter by meter across qualifying and race laps. 🔥
+TV broadcasts still compress all of that pace into 3 basic sectors and a timing graphic.
 
-⏱️ LIVE TIMING & 24 MINI-SECTORS: Track purple and green segment splits, tyre stint ages, GPS car locations, Race Control flags, and team radio clips in one pitwall view. 🟣🎧
+Inside Formula 1 Telemetry, you can browse the 23-round calendar, driver comparisons, and all 11 constructors free - then unlock all 6 Pro Pitwall Tools for $9.99/month with zero lock-in and a 14-day refund guarantee:
 
-🛞 TYRE STRATEGY & RACE PREDICTOR: Model Soft, Medium, and Hard compound degradation curves, undercut windows, and 10,000-run Monte Carlo finishing probabilities. 🎯
+- 60fps Live GPS Track Map with 24 purple and green mini-sectors, Race Control & team radio
+- Dual-Car ECU Overlays comparing Speed, Throttle %, Brake load & Gear shifts meter by meter
+- Soft, Medium & Hard tyre degradation curves, undercut windows, 4x session replay & Monte Carlo win odds
 
-🌍 FREE PADDOCK ACCESS INCLUDED: Full 23-round calendar, qualifying grids, all 11 constructors including Audi and Cadillac, and head-to-head driver comparisons - zero account required! 🚀
+What decided the last race weekend - pure driver braking confidence or pitwall tyre strategy? Drop your take below.`;
+}
 
-Go deeper with Pro Telemetry & Live Timing for just $9.99/month - built directly for motorsport fans and data enthusiasts. 🔓💎
-
-${theme.ctaLabel}
-${theme.ctaUrl}
-
-⚡ Unlock Pro Telemetry & Live Timing:
-${SITE_URL}/pricing
-
-${DEFAULT_HASHTAGS.join(" ")}`;
+function stripPostDelimiters(text) {
+  return text
+    .replace(/^={2,}\s*POST[_\s-]*START[^\n]*\n?/gim, "")
+    .replace(/\n?={2,}\s*POST[_\s-]*END[^\n]*$/gim, "")
+    .replace(/={2,}\s*POST[_\s-]*(?:START|END)[^\n]*/gi, "")
+    .trim();
 }
 
 function sanitizeForLinkedIn(text) {
-  let safe = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1 - $2");
+  let safe = stripPostDelimiters(text);
+  safe = safe.replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1 - $2");
   safe = safe.replace(/[*_~<>`[\]()]/g, "");
   safe = safe.replace(/\r/g, "");
   return safe.trim();
 }
 
-function enforceLinksAndTags(text, theme) {
+function enforceLinksAndTags(text, theme, f1Context) {
   let cleaned = text.replace(/https?:\/\/[^\s\n]*/gi, "");
 
   const lines = cleaned
@@ -284,6 +426,7 @@ function enforceLinksAndTags(text, theme) {
 
   const bodyLines = [];
   const extractedTags = [];
+  const ctaClean = theme.ctaLabel.toLowerCase().replace(/^[^a-z0-9]+/, "");
 
   for (const line of lines) {
     if (line.startsWith("#")) {
@@ -293,46 +436,51 @@ function enforceLinksAndTags(text, theme) {
     }
     const lower = line.toLowerCase();
     const cleanHeader = lower.replace(/^[^a-z0-9]+/, "");
-    const ctaClean = theme.ctaLabel.toLowerCase().replace(/^[^a-z0-9]+/, "");
     if (
       lower === "formula1telemetry.com" ||
       cleanHeader.startsWith("unlock pro telemetry") ||
-      cleanHeader.startsWith(ctaClean.slice(0, 20))
+      cleanHeader.startsWith(ctaClean.slice(0, 22))
     ) {
       continue;
     }
     bodyLines.push(line);
   }
 
-  if (bodyLines.length === 0 || !/formula1telemetry\.com/i.test(bodyLines[0])) {
-    bodyLines.unshift(theme.hookExamples[0]);
+  if (bodyLines.length === 0) {
+    bodyLines.unshift(theme.hookAngles[0]);
   }
 
-  const linksBlock = `${theme.ctaLabel}\n${theme.ctaUrl}\n\n⚡ Unlock Pro Telemetry & Live Timing:\n${SITE_URL}/pricing`;
-  const tags = Array.from(new Set([...extractedTags, ...DEFAULT_HASHTAGS])).slice(0, 8);
+  const ctaUrl = resolveThemeCtaUrl(theme, f1Context);
+  const linksBlock = `👉 ${theme.ctaLabel}\n${ctaUrl}`;
+  const tags = Array.from(new Set([...extractedTags, ...DEFAULT_HASHTAGS])).slice(0, 5);
 
   return sanitizeForLinkedIn(`${bodyLines.join("\n\n")}\n\n${linksBlock}\n\n${tags.join(" ")}`);
 }
 
 async function generatePost(f1Context) {
+  const fourHourSlot = Math.floor(Date.now() / (4 * 60 * 60 * 1000));
   const idx =
     FORCED_THEME_INDEX !== null && Number.isFinite(FORCED_THEME_INDEX)
       ? Math.abs(FORCED_THEME_INDEX) % CREATIVE_THEMES.length
-      : (Math.floor(Date.now() / 86400000) + new Date().getUTCHours()) % CREATIVE_THEMES.length;
+      : fourHourSlot % CREATIVE_THEMES.length;
   const theme = CREATIVE_THEMES[idx];
+  const postFormat = POST_FORMATS[Math.floor(Math.random() * POST_FORMATS.length)];
+  const hookIdea = theme.hookAngles[Math.floor(Math.random() * theme.hookAngles.length)];
   const salt = Math.floor(Math.random() * 900000 + 100000);
 
   if (!GEMINI_API_KEY) {
     console.log(`ℹ️  GEMINI_API_KEY not set - using live-data F1 template for "${theme.name}".`);
-    return enforceLinksAndTags(buildDeterministicFallbackPost(theme, f1Context), theme);
+    return enforceLinksAndTags(buildDeterministicFallbackPost(theme, f1Context), theme, f1Context);
   }
 
-  const prompt = buildPrompt(theme, f1Context, IS_LONG, salt);
+  const prompt = buildPrompt(theme, postFormat, hookIdea, f1Context, IS_LONG, salt);
 
   for (const model of GEMINI_MODELS) {
     for (let attempt = 1; attempt <= 2; attempt++) {
       try {
-        console.log(`   Trying Gemini ${model} (attempt ${attempt}/2, topic: "${theme.name}")...`);
+        console.log(
+          `   Trying Gemini ${model} (attempt ${attempt}/2, topic: "${theme.name}", format: "${postFormat.name}")...`
+        );
         const res = await fetch(
           `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${GEMINI_API_KEY}`,
           {
@@ -342,9 +490,9 @@ async function generatePost(f1Context) {
             body: JSON.stringify({
               contents: [{ parts: [{ text: prompt }] }],
               generationConfig: {
-                temperature: 0.85,
+                temperature: 0.95,
                 topP: 0.95,
-                maxOutputTokens: 2048,
+                maxOutputTokens: 4096,
               },
             }),
           }
@@ -361,18 +509,27 @@ async function generatePost(f1Context) {
         }
 
         const data = await res.json();
-        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        const candidate = data?.candidates?.[0];
+        const finishReason = candidate?.finishReason;
+        const rawText = candidate?.content?.parts?.[0]?.text || "";
         let post = rawText.trim();
-        if (post.includes("===POST_START===")) {
-          post = post.split("===POST_START===")[1];
-          if (post.includes("===POST_END===")) {
-            post = post.split("===POST_END===")[0];
-          }
+        const startMatch = post.match(/={2,}\s*POST[_\s-]*START[^\n]*/i);
+        if (startMatch) {
+          post = post.slice(startMatch.index + startMatch[0].length);
         }
-        post = post.replace(/===+POST_START===+/gi, "").replace(/===+POST_END===+/gi, "").trim();
+        const endMatch = post.match(/={2,}\s*POST[_\s-]*END[^\n]*/i);
+        if (endMatch) {
+          post = post.slice(0, endMatch.index);
+        }
+        post = stripPostDelimiters(post);
+
+        if (finishReason === "MAX_TOKENS") {
+          console.warn(`   ⚠️ Gemini ${model} truncated output (MAX_TOKENS); retrying...`);
+          continue;
+        }
 
         if (post.length >= 200) {
-          return enforceLinksAndTags(post, theme);
+          return enforceLinksAndTags(post, theme, f1Context);
         }
       } catch (err) {
         console.warn(`   ⚠️ Gemini ${model} error: ${err.message}`);
@@ -381,7 +538,7 @@ async function generatePost(f1Context) {
   }
 
   console.warn("⚠️ Gemini exhausted - falling back to deterministic 2026 F1 template.");
-  return enforceLinksAndTags(buildDeterministicFallbackPost(theme, f1Context), theme);
+  return enforceLinksAndTags(buildDeterministicFallbackPost(theme, f1Context), theme, f1Context);
 }
 
 async function postToLinkedInRest(text, authorUrn, accessToken) {
@@ -683,7 +840,7 @@ function isAuthWallUrl(url) {
   return /^https:\/\/(www\.)?linkedin\.com\/?(\?.*)?$/i.test(url);
 }
 
-async function assertLinkedInAuthenticated(page, contextLabel) {
+async function assertLinkedInAuthenticated(page, contextLabel, options = {}) {
   await page.waitForLoadState("networkidle", { timeout: 6000 }).catch(() => {});
   const currentUrl = page.url();
   if (currentUrl.includes("/checkpoint/") || currentUrl.includes("/challenge")) {
@@ -697,6 +854,11 @@ async function assertLinkedInAuthenticated(page, contextLabel) {
       .count()
       .catch(() => 0)) > 0;
   if (isAuthWallUrl(currentUrl) || hasLoginForm) {
+    if (options.feedAuthenticated) {
+      throw new Error(
+        `LinkedIn authenticated on /feed/ but redirected ${contextLabel} admin route to login (${currentUrl}). LinkedIn frequently blocks Company Page /admin/ access from cloud/datacenter IPs (like GitHub Actions) even with a valid session, or the logged-in account is not an Admin of this page. Post locally (\`npm run linkedin:post -- --company-only\`), use a self-hosted runner, or enable Community Management API (w_organization_social).`
+      );
+    }
     throw new Error(
       `LinkedIn Playwright session expired on ${contextLabel} (${currentUrl}). Re-run \`npm run linkedin:login\` and update LINKEDIN_AUTH_JSON.`
     );
@@ -776,7 +938,7 @@ async function waitForComposerEditor(page, timeoutMs = 8000) {
   }
 }
 
-async function openCompanyPostComposer(page, target) {
+async function openCompanyPostComposer(page, target, options = {}) {
   const candidateUrls = Array.from(
     new Set([target.adminUrl, target.dashboardUrl, target.feedAdminUrl, target.adminRootUrl].filter(Boolean))
   );
@@ -784,7 +946,9 @@ async function openCompanyPostComposer(page, target) {
   for (const url of candidateUrls) {
     console.log(`   ↳ Navigating to ${url}`);
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 35000 });
-    await assertLinkedInAuthenticated(page, target.name);
+    await assertLinkedInAuthenticated(page, target.name, {
+      feedAuthenticated: Boolean(options.feedAuthenticated),
+    });
 
     const landedUrl = page.url();
     if (!landedUrl.includes("/admin")) {
@@ -1047,9 +1211,11 @@ async function postCompanyPagesWithPlaywright(postText, companyPages) {
 
     const page = await context.newPage();
 
+    let feedAuthenticated = false;
     try {
       await page.goto("https://www.linkedin.com/feed/", { waitUntil: "domcontentloaded", timeout: 30000 });
       await assertLinkedInAuthenticated(page, "LinkedIn Feed");
+      feedAuthenticated = true;
     } catch (err) {
       console.error(`❌ ${err.message}`);
       await saveDebugScreenshot(page, "feed-auth-failed");
@@ -1064,7 +1230,7 @@ async function postCompanyPagesWithPlaywright(postText, companyPages) {
       if (i > 0) await page.waitForTimeout(10000);
       try {
         console.log(`\n🏢 Posting via Playwright to ${target.name}...`);
-        const editor = await openCompanyPostComposer(page, target);
+        const editor = await openCompanyPostComposer(page, target, { feedAuthenticated });
         await publishInComposerModal(page, editor, cleanText, target.name);
         console.log(`   ✅ Published to ${target.name}`);
         successCount++;
