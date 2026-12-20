@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -19,11 +19,12 @@ import {
 } from "lucide-react";
 import { QuickAnswer } from "@/components/ui/quick-answer";
 import { ProMarketingCard } from "@/components/pro/pro-marketing-card";
-import { PRO_DRIVERS, ProDriver } from "@/lib/drivers";
+import { PRO_DRIVERS, ProDriver, RETIRED_OR_RESERVE_2026_SLUGS } from "@/lib/drivers";
 import { getLiveStandingsSnapshot, matchDriverProfile } from "@/lib/api/f1-live-server";
+import { SEASON_TOTAL_ROUNDS, SEASON_YEAR, hasSeasonPointsStarted } from "@/lib/season";
 import { getTeamColor } from "@/lib/utils";
 
-export const revalidate = 21600; // ISR 6 hours to conserve Vercel ISR quota
+export const revalidate = 900; // ISR 15 mins
 
 export function generateStaticParams() {
   return PRO_DRIVERS.map((d) => ({ id: d.id }));
@@ -63,13 +64,13 @@ export async function generateMetadata({
 
   if (!driver) {
     return {
-      title: "Driver Profile | Formula 1 Telemetry",
+      title: "Driver Profile",
       description: "Formula 1 driver telemetry traces, speed deltas, and championship stats.",
     };
   }
 
-  const title = `${driver.name} F1 Telemetry & Stats | F1 Telemetry`;
-  const description = `Analyze ${driver.name}'s 2026 telemetry profile for ${driver.constructorName}. Pace offset of ${driver.speedOffset} km/h, #${driver.number}, and ${driver.seasonPoints} championship points.`;
+  const title = `${driver.name} ${SEASON_YEAR} F1 Telemetry & Stats`;
+  const description = `Analyze ${driver.name}'s ${SEASON_YEAR} telemetry profile for ${driver.constructorName}. Pace offset of ${driver.speedOffset} km/h, #${driver.number}, and ${driver.seasonPoints} championship points.`;
 
   return {
     title,
@@ -78,7 +79,7 @@ export async function generateMetadata({
       canonical: `${CANONICAL_BASE}/${driver.id}`,
     },
     openGraph: {
-      title,
+      title: `${title} | Formula 1 Telemetry`,
       description,
       url: `${CANONICAL_BASE}/${driver.id}`,
       type: "profile",
@@ -92,7 +93,12 @@ export default async function DriverDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  if (RETIRED_OR_RESERVE_2026_SLUGS.has(normalizeSlug(decodeURIComponent(id)))) {
+    permanentRedirect("/drivers");
+  }
+
   const { drivers: liveDrivers } = await getLiveStandingsSnapshot();
+  const pointsStarted = hasSeasonPointsStarted(liveDrivers);
   const matchedLive = findDriver(id, liveDrivers);
   const matchedStatic = findDriver(id, PRO_DRIVERS) || (matchedLive ? matchDriverProfile(matchedLive.code, matchedLive.name, matchedLive.id) : undefined);
   const driver = matchedLive || matchedStatic;
@@ -127,12 +133,14 @@ export default async function DriverDetailPage({
 
   const driverFaqs = [
     {
-      question: `What car number and team does ${driver.name} drive for in 2026?`,
-      answer: `${driver.name} drives car #${driver.number} (${driver.code}) for ${driver.constructorName} in the 2026 FIA Formula 1 World Championship.`,
+      question: `What car number and team does ${driver.name} drive for in ${SEASON_YEAR}?`,
+      answer: `${driver.name} drives car #${driver.number} (${driver.code}) for ${driver.constructorName} in the ${SEASON_YEAR} FIA Formula 1 World Championship.`,
     },
     {
-      question: `How many points does ${driver.name} have in the 2026 F1 standings?`,
-      answer: `${driver.name} sits at P${driver.championshipRank} in the 2026 World Championship with ${driver.seasonPoints} points and ${driver.wins} race wins.`,
+      question: `How many points does ${driver.name} have in the ${SEASON_YEAR} F1 standings?`,
+      answer: pointsStarted
+        ? `${driver.name} sits at P${driver.championshipRank} in the ${SEASON_YEAR} World Championship with ${driver.seasonPoints} points and ${driver.wins} race wins.`
+        : `${driver.name} enters the ${SEASON_YEAR} season at 0 points (seeded P${driver.championshipRank}) with ${driver.constructorName} ahead of Round 1 in Bahrain.`,
     },
   ];
 
@@ -239,12 +247,12 @@ export default async function DriverDetailPage({
             {driver.name}
           </h1>
           <p className="text-base text-zinc-300 font-medium">
-            {driver.constructorName} • 2026 Championship Driver Profile &amp; Telemetry Trace
+            {driver.constructorName} • {SEASON_YEAR} Championship Driver Profile &amp; Telemetry Trace
           </p>
 
           <QuickAnswer
             question={`How does ${driver.name}'s telemetry compare?`}
-            answer={`Driving for ${driver.constructorName} with car #${driver.number}, ${driver.name} exhibits a telemetry pace offset of ${driver.speedOffset > 0 ? `+${driver.speedOffset}` : driver.speedOffset} km/h and a throttle aggression factor of ${driver.throttleAggression}. Holding P${driver.championshipRank} with ${driver.seasonPoints} points, their telemetry is defined by precise corner-entry trail-braking and early throttle exit traction.`}
+            answer={`Driving for ${driver.constructorName} with car #${driver.number}, ${driver.name} exhibits a telemetry pace offset of ${driver.speedOffset > 0 ? `+${driver.speedOffset}` : driver.speedOffset} km/h and a throttle aggression factor of ${driver.throttleAggression}. ${pointsStarted ? `Holding P${driver.championshipRank} with ${driver.seasonPoints} points` : `Seeded P${driver.championshipRank} for ${SEASON_YEAR}`}, their telemetry is defined by precise corner-entry trail-braking and early throttle exit traction.`}
           />
         </header>
 
@@ -285,6 +293,14 @@ export default async function DriverDetailPage({
           </Card>
         </section>
 
+        {/* Immediate Pro Conversion Hook */}
+        <ProMarketingCard
+          compact
+          title={`Compare ${driver.name}'s ${SEASON_YEAR} Telemetry Traces Live`}
+          subtitle={`Overlay #${driver.number}'s throttle, braking (-4.9G), gear shifts & 350kW Overtake deploy against any rival for $9.99/mo.`}
+          contextTag={`${SEASON_YEAR} DRIVER TELEMETRY`}
+        />
+
         {/* 200+ WORDS DATA-DERIVED PROSE ARTICLE */}
         <article className="p-6 sm:p-8 rounded-2xl bg-carbon-900/60 border border-zinc-800 space-y-6 text-zinc-300 leading-relaxed text-sm">
           <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
@@ -294,13 +310,13 @@ export default async function DriverDetailPage({
 
           <div className="space-y-4 text-xs sm:text-sm text-zinc-300">
             <p>
-              In the 2026 Formula 1 World Championship, <strong>{driver.name}</strong> pilots the <strong>{driver.constructorName}</strong> machine bearing the iconic race number <strong>#{driver.number}</strong>. Telemetry log traces demonstrate a distinct driver signature characterized by a calibrated <strong>pace offset of {driver.speedOffset > 0 ? `+${driver.speedOffset}` : driver.speedOffset} km/h</strong> across high-speed and technical sectors relative to the grid median. With a throttle aggression rating of <strong>{driver.throttleAggression}x</strong>, {driver.name} maximizes power-down transitions out of medium-speed corners without inducing snap oversteer.
+              In the {SEASON_YEAR} Formula 1 World Championship, <strong>{driver.name}</strong> pilots the <strong>{driver.constructorName}</strong> machine bearing the iconic race number <strong>#{driver.number}</strong>. Telemetry log traces demonstrate a distinct driver signature characterized by a calibrated <strong>pace offset of {driver.speedOffset > 0 ? `+${driver.speedOffset}` : driver.speedOffset} km/h</strong> across high-speed and technical sectors relative to the grid median. With a throttle aggression rating of <strong>{driver.throttleAggression}x</strong>, {driver.name} maximizes power-down transitions out of medium-speed corners without inducing snap oversteer.
             </p>
             <p>
-              Analyzing high-frequency brake and throttle telemetry data reveals exceptional deceleration control into heavy braking zones exceeding 4.8G. {driver.name} utilizes progressive trail-braking to maintain front-axle aerodynamic load and steering authority right up to the apex curb. This driving dynamic minimizes understeer tendencies and enables earlier vehicle rotation, setting up flat-out acceleration runs down subsequent straights and through DRS zones.
+              Analyzing high-frequency brake and throttle telemetry data reveals exceptional deceleration control into heavy braking zones exceeding 4.8G. {driver.name} utilizes progressive trail-braking to maintain front-axle aerodynamic load and steering authority right up to the apex curb. This driving dynamic minimizes understeer tendencies and enables earlier vehicle rotation, setting up flat-out acceleration runs down subsequent straights and through active-aero corridors.
             </p>
             <p>
-              On tyre degradation management, {driver.name} consistently maintains stable stint degradation slopes, preserving the delicate tread surface on both Medium and Hard compounds during long green-flag sequences. Currently positioned at <strong>P{driver.championshipRank} in the World Championship with {driver.seasonPoints} points</strong>, their telemetry consistency remains a vital asset in {driver.constructorName}&apos;s championship campaign across all 23 Grand Prix circuits.
+              On tyre degradation management, {driver.name} consistently maintains stable stint degradation slopes, preserving the delicate tread surface on both Medium and Hard compounds during long green-flag sequences. Currently {pointsStarted ? <>positioned at <strong>P{driver.championshipRank} in the World Championship with {driver.seasonPoints} points</strong></> : <>seeded <strong>P{driver.championshipRank} entering Round 1 in Bahrain</strong></>}, their telemetry consistency remains a vital asset in {driver.constructorName}&apos;s championship campaign across all {SEASON_TOTAL_ROUNDS} Grand Prix circuits.
             </p>
           </div>
 
@@ -332,7 +348,7 @@ export default async function DriverDetailPage({
               <Layers className="w-4 h-4 text-amber-400" />
               <span>Driver Engineering &amp; Telemetry Specification Table</span>
             </h2>
-            <span className="text-xs font-mono text-zinc-500">2026 SEASON TELEMETRY</span>
+            <span className="text-xs font-mono text-zinc-500">{SEASON_YEAR} SEASON TELEMETRY</span>
           </div>
 
           <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-carbon-900 shadow-xl">
@@ -359,7 +375,7 @@ export default async function DriverDetailPage({
                 <tr>
                   <td className="py-2.5 px-4 font-semibold text-white">Championship Standing</td>
                   <td className="py-2.5 px-4 text-amber-400 font-bold">P{driver.championshipRank} ({driver.seasonPoints} points)</td>
-                  <td className="py-2.5 px-4 text-zinc-400">Official FIA 2026 Classification</td>
+                  <td className="py-2.5 px-4 text-zinc-400">Official FIA {SEASON_YEAR} Classification</td>
                 </tr>
                 <tr>
                   <td className="py-2.5 px-4 font-semibold text-white">Relative Speed Offset</td>

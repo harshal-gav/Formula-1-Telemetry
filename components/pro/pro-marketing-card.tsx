@@ -12,14 +12,13 @@ import {
   BarChart2,
   Sparkles,
   Loader2,
+  CheckCircle2,
 } from "lucide-react";
 import { ProBadge } from "@/components/layout/pro-badge";
 import { Button } from "@/components/ui/button";
-import { useAuth } from "@/hooks/use-auth";
-import { useSubscription } from "@/hooks/use-subscription";
-import { dodo } from "@/lib/dodo/client";
-import { useState } from "react";
+import { useProCheckout } from "@/hooks/use-pro-checkout";
 import { PRO_SUITE_FEATURES } from "@/lib/pro-features";
+import { SEASON_SPRINT_ROUNDS, SEASON_TOTAL_ROUNDS, SEASON_YEAR } from "@/lib/season";
 
 const FEATURE_ICONS: Record<string, typeof Activity> = {
   "live-timing": Tv,
@@ -39,43 +38,22 @@ interface ProMarketingCardProps {
 }
 
 export function ProMarketingCard({
-  title = "Unlock All 6 Pro Telemetry & Strategy Tools",
-  subtitle = "Get real-time SSE live timing, 60fps GPS circuit tracking, dual-car ECU telemetry traces, tyre degradation cliffs, lap replays, and AI podium predictions for $9.99/mo.",
-  contextTag = "PRO SUBSCRIBER EXCLUSIVE",
+  title = `Unlock All 6 ${SEASON_YEAR} Pitwall Pro Tools`,
+  subtitle = `Track 58/42 power unit deployment, 350kW Overtake overrides, X-Mode active aero, 60fps GPS maps, tyre cliffs & AI podium odds across all ${SEASON_TOTAL_ROUNDS} Grands Prix + ${SEASON_SPRINT_ROUNDS} Sprints for $9.99/mo.`,
+  contextTag = `${SEASON_YEAR} SEASON PRO PASS`,
   compact = false,
   className = "",
 }: ProMarketingCardProps) {
-  const { user } = useAuth();
-  const { isPro } = useSubscription();
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const { isPro, isSubmitting, startCheckout } = useProCheckout();
 
   if (isPro) {
     return null;
   }
 
-  const handleDirectUpgrade = async () => {
-    if (!user) {
-      window.location.href = "/login?redirect=/pricing";
-      return;
-    }
-    try {
-      setIsSubmitting(true);
-      await dodo.redirectToCheckout({
-        uid: user.uid,
-        email: user.email || "",
-        name: user.displayName || "",
-        returnUrl: `${window.location.origin}/account?payment=success`,
-      });
-    } catch (err) {
-      console.error("Direct checkout launch failed:", err);
-      setIsSubmitting(false);
-    }
-  };
-
   if (compact) {
     return (
       <div
-        className={`rounded-xl border border-racing-red/40 bg-gradient-to-r from-carbon-900 via-zinc-950 to-carbon-900 p-4 sm:p-5 space-y-3 shadow-xl ${className}`}
+        className={`rounded-xl border border-racing-red/50 bg-gradient-to-r from-carbon-900 via-zinc-950 to-carbon-900 p-4 sm:p-5 space-y-3 pro-card-glow ${className}`}
       >
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3 min-w-0">
@@ -83,7 +61,7 @@ export function ProMarketingCard({
               <Zap className="w-4 h-4 fill-racing-red" />
             </div>
             <div className="space-y-0.5 min-w-0">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <h4 className="text-sm font-bold text-white tracking-tight">{title}</h4>
                 <ProBadge />
               </div>
@@ -91,13 +69,13 @@ export function ProMarketingCard({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto">
+          <div className="flex flex-col sm:items-end gap-1 shrink-0 w-full sm:w-auto">
             <Button
-              onClick={handleDirectUpgrade}
+              onClick={() => void startCheckout()}
               disabled={isSubmitting}
               variant="racing"
               size="sm"
-              className="w-full sm:w-auto text-xs font-bold gap-1.5 shadow-md shadow-racing-red/30 cursor-pointer"
+              className="pro-cta-sheen w-full sm:w-auto text-xs font-bold gap-1.5 shadow-md shadow-racing-red/30 cursor-pointer"
             >
               {isSubmitting ? (
                 <>
@@ -106,15 +84,18 @@ export function ProMarketingCard({
                 </>
               ) : (
                 <>
-                  <span>Upgrade Pro ($9.99/mo)</span>
+                  <span>Unlock Pro ($9.99/mo)</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </>
               )}
             </Button>
+            <span className="text-[10px] font-mono text-zinc-400 text-center sm:text-right">
+              Instant access • Cancel anytime in 1 click
+            </span>
           </div>
         </div>
 
-        <div className="flex flex-wrap gap-1.5 pt-1 border-t border-zinc-800/70">
+        <div className="flex flex-wrap gap-1.5 pt-2 border-t border-zinc-800/70">
           {PRO_SUITE_FEATURES.map((feat) => (
             <Link
               key={feat.id}
@@ -132,26 +113,29 @@ export function ProMarketingCard({
 
   return (
     <div
-      className={`relative overflow-hidden rounded-2xl border border-racing-red/40 bg-gradient-to-b from-carbon-900 via-zinc-950 to-carbon-900 p-6 sm:p-8 shadow-2xl ${className}`}
+      className={`relative overflow-hidden rounded-2xl border border-racing-red/50 bg-gradient-to-b from-carbon-900 via-zinc-950 to-carbon-900 p-6 sm:p-8 pro-card-glow ${className}`}
     >
       {/* Background ambient glow */}
-      <div className="absolute top-0 right-0 w-72 h-72 bg-racing-red/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute top-0 right-0 w-72 h-72 bg-racing-red/15 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute bottom-0 left-0 w-56 h-56 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
 
       <div className="relative space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-zinc-900/90 border border-zinc-700/60 text-[11px] font-mono text-zinc-300">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-racing-red/15 border border-racing-red/40 text-[11px] font-mono text-white font-semibold">
             <Zap className="w-3 h-3 text-racing-red fill-racing-red" />
             <span>{contextTag}</span>
           </div>
-          <span className="text-xs font-mono text-amber-400 font-bold">$9.99 / MONTH • CANCEL ANYTIME</span>
+          <span className="text-xs font-mono text-amber-300 font-bold bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-full">
+            $9.99/MO • ALL {SEASON_TOTAL_ROUNDS} RACES + {SEASON_SPRINT_ROUNDS} SPRINTS
+          </span>
         </div>
 
         <div className="space-y-2">
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5 flex-wrap">
             <h3 className="text-xl sm:text-2xl font-black text-white tracking-tight">{title}</h3>
             <ProBadge />
           </div>
-          <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed max-w-2xl">{subtitle}</p>
+          <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed max-w-2xl">{subtitle}</p>
         </div>
 
         {/* All 6 Pro Tools Showcase */}
@@ -172,8 +156,8 @@ export function ProMarketingCard({
                       {feat.shortTitle}
                     </span>
                   </div>
-                  <span className="text-[9px] font-mono text-zinc-500 uppercase shrink-0">
-                    PRO
+                  <span className="text-[9px] font-mono text-amber-400 font-bold uppercase shrink-0">
+                    INCLUDED
                   </span>
                 </div>
                 <p className="text-[11px] text-zinc-400 leading-snug line-clamp-2">
@@ -184,13 +168,29 @@ export function ProMarketingCard({
           })}
         </div>
 
-        <div className="pt-2 flex flex-col sm:flex-row items-center gap-3">
+        {/* Price anchor & conversion guarantees */}
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] font-mono text-zinc-300 bg-carbon-950/80 border border-zinc-800/80 rounded-xl px-4 py-3">
+          <span className="flex items-center gap-1.5">
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <span>Less than $0.42 per {SEASON_YEAR} Grand Prix</span>
+          </span>
+          <span className="flex items-center gap-1.5">
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <span>Instant Access to All 6 Tools</span>
+          </span>
+          <span className="flex items-center gap-1.5">
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <span>Cancel anytime in 1 click</span>
+          </span>
+        </div>
+
+        <div className="pt-1 flex flex-col sm:flex-row items-center gap-3">
           <Button
-            onClick={handleDirectUpgrade}
+            onClick={() => void startCheckout()}
             disabled={isSubmitting}
             variant="racing"
             size="lg"
-            className="w-full sm:w-auto text-xs sm:text-sm font-bold gap-2 shadow-lg shadow-racing-red/30 cursor-pointer"
+            className="pro-cta-sheen w-full sm:w-auto text-xs sm:text-sm font-bold gap-2 shadow-lg shadow-racing-red/30 cursor-pointer"
           >
             {isSubmitting ? (
               <>
@@ -199,7 +199,7 @@ export function ProMarketingCard({
               </>
             ) : (
               <>
-                <span>Get Pro Access ($9.99/mo)</span>
+                <span>Unlock {SEASON_YEAR} Pro Pass ($9.99/mo)</span>
                 <ArrowRight className="w-4 h-4" />
               </>
             )}
@@ -207,18 +207,16 @@ export function ProMarketingCard({
 
           <Link href="/pricing" prefetch={false} className="w-full sm:w-auto">
             <Button variant="outline" size="lg" className="w-full sm:w-auto text-xs">
-              Compare All Plan Features
+              Compare Free vs Pro
             </Button>
           </Link>
 
-          <div className="flex items-center gap-1.5 text-[11px] font-mono text-zinc-500 sm:ml-auto">
+          <div className="flex items-center gap-1.5 text-[11px] font-mono text-zinc-400 sm:ml-auto">
             <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Encrypted Checkout • Instant Access</span>
+            <span>Apple Pay • Google Pay • Card</span>
           </div>
         </div>
       </div>
     </div>
   );
 }
-
-

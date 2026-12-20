@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getProLiveTimingData } from "@/lib/api/openf1-server";
+import { findFocusGrandPrix, GRAND_PRIX_LIST } from "@/lib/grand-prix";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const gpId = searchParams.get("gpId") || "losail";
+    const defaultGp = findFocusGrandPrix();
+    const gpId = searchParams.get("gpId") || defaultGp.id;
     const sessionType = searchParams.get("sessionType") || "auto";
     const roundStr = searchParams.get("round");
     const round = roundStr ? Number(roundStr) : undefined;
@@ -14,9 +16,16 @@ export async function GET(req: NextRequest) {
 
     const payload = await getProLiveTimingData(gpId, sessionType, round);
 
+    const matchedGp = GRAND_PRIX_LIST.find(
+      (g) => g.id.toLowerCase() === gpId.toLowerCase() || (round !== undefined && g.round === round)
+    );
+    const isCompletedArchive = matchedGp?.status === "completed" && payload.mode === "openf1";
+
     const cacheHeader = payload.session?.isLive
       ? "public, s-maxage=3, stale-while-revalidate=6"
-      : "public, s-maxage=3600, stale-while-revalidate=86400";
+      : isCompletedArchive
+      ? "public, s-maxage=3600, stale-while-revalidate=86400"
+      : "public, s-maxage=30, stale-while-revalidate=60";
 
     const body = isSlim
       ? {

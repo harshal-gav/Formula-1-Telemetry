@@ -1,45 +1,20 @@
 "use client";
 
-import { useState } from "react";
-import { useAuth } from "@/hooks/use-auth";
-import { useSubscription } from "@/hooks/use-subscription";
-import { Button } from "@/components/ui/button";
-import { ArrowRight, Loader2 } from "lucide-react";
-import { dodo } from "@/lib/dodo/client";
 import Link from "next/link";
+import { ArrowRight, Loader2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useProCheckout } from "@/hooks/use-pro-checkout";
 
 export function SubscribeButton({
   className = "",
   size = "default",
-  text = "Subscribe to Pro ($9.99/mo)",
+  text = "Unlock 2027 Pro Pass ($9.99/mo)",
 }: {
   className?: string;
   size?: "default" | "sm" | "lg";
   text?: string;
 }) {
-  const { user } = useAuth();
-  const { isPro } = useSubscription();
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const handleSubscribe = async () => {
-    if (!user) {
-      window.location.href = "/login?redirect=/pricing";
-      return;
-    }
-
-    try {
-      setIsSubmitting(true);
-      await dodo.redirectToCheckout({
-        uid: user.uid,
-        email: user.email || "",
-        name: user.displayName || "",
-        returnUrl: `${window.location.origin}/account?payment=success`,
-      });
-    } catch (err) {
-      console.error("Failed to redirect to checkout:", err);
-      setIsSubmitting(false);
-    }
-  };
+  const { isPro, isSubmitting, startCheckout } = useProCheckout();
 
   if (isPro) {
     return (
@@ -56,11 +31,11 @@ export function SubscribeButton({
 
   return (
     <Button
-      onClick={handleSubscribe}
+      onClick={() => void startCheckout()}
       disabled={isSubmitting}
       variant="racing"
       size={size}
-      className={`w-full font-bold gap-2 shadow-lg shadow-racing-red/30 cursor-pointer ${className}`}
+      className={`pro-cta-sheen w-full font-bold gap-2 shadow-lg shadow-racing-red/30 cursor-pointer ${className}`}
     >
       {isSubmitting ? (
         <>

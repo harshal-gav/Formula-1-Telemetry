@@ -8,20 +8,19 @@ import { FAQAccordion } from "@/components/ui/faq-accordion";
 import { ProMarketingCard } from "@/components/pro/pro-marketing-card";
 import { COMPARE_PAIRS, resolveDriverByToken } from "@/lib/compare-pairs";
 import { getLiveStandingsSnapshot } from "@/lib/api/f1-live-server";
+import { SEASON_YEAR } from "@/lib/season";
 
-export const revalidate = 21600; // ISR 6 hours to conserve Vercel ISR quota
+export const revalidate = 900; // ISR 15 mins
 
 const CANONICAL_URL = "https://www.formula1telemetry.com/compare";
 
 export const metadata: Metadata = {
-  title: "Compare F1 Drivers Telemetry & 2026 Stats Head-to-Head | F1 Telemetry",
-  description:
-    "Side-by-side 2026 Formula 1 driver telemetry comparisons: Antonelli vs Verstappen, Hamilton vs Leclerc, Norris vs Piastri, pace deltas, wins, and throttle indexes.",
+  title: `Compare ${SEASON_YEAR} F1 Drivers Telemetry Head-to-Head`,
+  description: `Side-by-side ${SEASON_YEAR} Formula 1 driver telemetry comparisons: Antonelli vs Verstappen, Hamilton vs Leclerc, Norris vs Piastri, Bearman vs Câmara, pace deltas, and throttle indexes.`,
   alternates: { canonical: CANONICAL_URL },
   openGraph: {
-    title: "Compare F1 Drivers Telemetry & 2026 Stats Head-to-Head",
-    description:
-      "Head-to-head 2026 championship pace offsets, points gaps, and teammate telemetry comparisons across the entire Formula 1 grid.",
+    title: `Compare F1 Drivers Telemetry & ${SEASON_YEAR} Stats Head-to-Head`,
+    description: `Head-to-head ${SEASON_YEAR} championship pace offsets, points gaps, and teammate telemetry comparisons across the entire Formula 1 grid.`,
     url: CANONICAL_URL,
     type: "website",
   },
@@ -45,7 +44,7 @@ export default async function CompareIndexPage() {
     {
       question: "Why compare F1 teammates directly?",
       answer:
-        "Comparing teammates (such as Antonelli vs Russell or Hamilton vs Leclerc) removes major chassis and power unit differences, exposing pure driver braking modulation and corner-exit traction.",
+        "Comparing teammates (such as Antonelli vs Russell or Bearman vs Câmara) removes major chassis and power unit differences, exposing pure driver braking modulation and corner-exit traction.",
     },
   ];
 
@@ -72,15 +71,15 @@ export default async function CompareIndexPage() {
         <header className="space-y-3">
           <div className="flex items-center gap-2">
             <Badge variant="racing" className="text-xs">HEAD-TO-HEAD ANALYTICS</Badge>
-            <span className="text-xs font-mono text-zinc-500">2026 TELEMETRY MATCHUPS</span>
+            <span className="text-xs font-mono text-zinc-500">{SEASON_YEAR} TELEMETRY MATCHUPS</span>
           </div>
           <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight uppercase flex items-center gap-3">
             <GitCompare className="w-8 h-8 sm:w-10 h-10 text-racing-red" />
             <span>F1 Driver Telemetry Matchups</span>
           </h1>
           <QuickAnswer
-            question="Which F1 driver matchups have the tightest telemetry deltas in 2026?"
-            answer="The closest 2026 telemetry battles pit Mercedes leader Andrea Kimi Antonelli against Max Verstappen for the title, alongside intense intra-team rivalries including Hamilton vs Leclerc at Ferrari, Norris vs Piastri at McLaren, and Verstappen vs Hadjar at Red Bull."
+            question={`Which F1 driver matchups have the tightest telemetry deltas in ${SEASON_YEAR}?`}
+            answer={`The headline ${SEASON_YEAR} telemetry battles pit reigning World Champion Andrea Kimi Antonelli against Max Verstappen and Charles Leclerc, alongside fierce intra-team duels including Hamilton vs Leclerc at Ferrari, Norris vs Piastri at McLaren, Verstappen vs Hadjar at Red Bull, and Bearman vs rookie Rafael Câmara at Haas.`}
           />
         </header>
 
@@ -136,7 +135,7 @@ export default async function CompareIndexPage() {
 
         <ProMarketingCard
           title="Unlock Full OpenF1 Lap-by-Lap Trace Overlays"
-          subtitle="Compare speed, throttle, brake, gear, and corner delta between any two drivers from any 2026 Grand Prix session."
+          subtitle={`Compare speed, throttle, brake, gear, and corner delta between any two drivers from any ${SEASON_YEAR} Grand Prix session.`}
           contextTag="DUAL-DRIVER TELEMETRY"
         />
 

@@ -20,6 +20,7 @@ import {
 import { QuickAnswer } from "@/components/ui/quick-answer";
 import { ProMarketingCard } from "@/components/pro/pro-marketing-card";
 import { GRAND_PRIX_LIST, GrandPrixCircuit } from "@/lib/grand-prix";
+import { SEASON_TOTAL_ROUNDS, SEASON_YEAR } from "@/lib/season";
 
 export const revalidate = 86400; // Static revalidation daily
 
@@ -50,7 +51,7 @@ export async function generateMetadata({
 
   if (!c) {
     return {
-      title: "Circuit Telemetry Profile | Formula 1 Telemetry",
+      title: "Circuit Telemetry Profile",
       description: "Formula 1 circuit telemetry profiles, speed traps, and lap records.",
     };
   }
@@ -169,7 +170,7 @@ export default async function CircuitDetailPage({
             className="inline-flex items-center gap-1.5 text-xs font-mono text-zinc-400 hover:text-white transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to 23 Circuits Directory</span>
+            <span>Back to {SEASON_TOTAL_ROUNDS} Circuits Directory</span>
           </Link>
           <nav aria-label="Breadcrumb" className="text-xs font-mono text-zinc-500 hidden sm:flex items-center gap-2">
             <Link href="/" className="hover:text-zinc-300">Home</Link>
@@ -183,7 +184,9 @@ export default async function CircuitDetailPage({
         {/* Hero Header */}
         <header className="p-6 sm:p-8 rounded-2xl bg-carbon-900 border border-zinc-800 shadow-2xl relative overflow-hidden space-y-4">
           <div className="flex flex-wrap items-center gap-2.5">
-            <Badge variant="racing" className="text-xs font-mono">ROUND {c.round} VENUE</Badge>
+            <Badge variant="racing" className="text-xs font-mono">
+              {c.round > 0 ? `ROUND ${c.round} VENUE` : "HISTORICAL VENUE"}
+            </Badge>
             <Badge variant="outline" className="text-xs font-mono">{c.country}</Badge>
             <span className="text-xs font-mono text-zinc-400">{c.name}</span>
           </div>
@@ -257,7 +260,7 @@ export default async function CircuitDetailPage({
 
           <div className="space-y-4 text-xs sm:text-sm text-zinc-300">
             <p>
-              <strong>{c.circuitName}</strong>, home of the <strong>{c.name}</strong> (Round {c.round} of the 2026 World Championship), presents one of motorsport&apos;s most demanding technical layouts. Covering <strong>{c.lapDistanceMeters.toLocaleString()} meters</strong> with <strong>{c.turns} distinct turns</strong>, cars subject their aerodynamic and mechanical packages to continuous high-g lateral transitions. Power units run at wide-open throttle for <strong>{c.fullThrottlePercent}% of every lap</strong>, placing a severe duty cycle on the turbocharger, hybrid MGU-H energy recovery, and MGU-K electric deploy channels.
+              <strong>{c.circuitName}</strong>, home of the <strong>{c.name}</strong> ({c.round > 0 ? `Round ${c.round} of the ${SEASON_YEAR} World Championship` : "Formula 1 Grand Prix Benchmark"}), presents one of motorsport&apos;s most demanding technical layouts. Covering <strong>{c.lapDistanceMeters.toLocaleString()} meters</strong> with <strong>{c.turns} distinct turns</strong>, cars subject their aerodynamic and mechanical packages to continuous high-g lateral transitions. Power units run at wide-open throttle for <strong>{c.fullThrottlePercent}% of every lap</strong>, placing a severe duty cycle on internal combustion power, 300kW–375kW MGU-K electric deploy/recovery, and active aero control.
             </p>
             <p>
               Aerodynamic configurations are governed by the balance between high-speed straightline velocity and medium-speed cornering stability. With terminal speed trap readings reaching <strong>{c.topSpeedTrapKmH} km/h</strong> through the primary speed traps, engineers dial in wing angles that optimize drag reduction through the {c.drsZones} DRS corridors without compromising downforce into {c.keyApexTurns}. The track demands {c.gearShiftsPerLap} manual paddle gear shifts per lap, testing gearbox synchromesh and hydraulic actuator reliability over {c.totalLaps} grueling grand prix laps.
@@ -272,9 +275,9 @@ export default async function CircuitDetailPage({
               <Shield className="w-4 h-4 text-emerald-400" />
               <span>Overtaking Rating: <strong>{c.overtakingDifficulty}</strong> ({c.drsZones} DRS zones)</span>
             </div>
-            <Link href={`/races/${c.round}`}>
+            <Link href={c.round > 0 ? `/races/${c.round}` : "/races"}>
               <Button variant="racing" size="sm" className="text-xs font-mono gap-1.5">
-                <span>View {c.name} Results &amp; Trace</span>
+                <span>{c.round > 0 ? `View ${c.name} Results & Trace` : `View ${SEASON_YEAR} Calendar`}</span>
                 <ArrowLeft className="w-3.5 h-3.5 rotate-180" />
               </Button>
             </Link>
@@ -365,9 +368,9 @@ export default async function CircuitDetailPage({
               View official session classifications, fastest lap telemetry benchmarks, and tyre degradation curves for this circuit.
             </p>
           </div>
-          <Link href={`/races/${c.round}`} className="shrink-0">
+          <Link href={c.round > 0 ? `/races/${c.round}` : "/races"} className="shrink-0">
             <Button variant="racing" size="sm" className="font-bold text-xs gap-1.5">
-              <span>View Round {c.round} Race Page</span>
+              <span>{c.round > 0 ? `View Round ${c.round} Race Page` : `Explore ${SEASON_YEAR} Calendar`}</span>
               <ArrowLeft className="w-3.5 h-3.5 rotate-180" />
             </Button>
           </Link>

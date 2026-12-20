@@ -61,7 +61,7 @@ export function Footer() {
             </li>
             <li>
               <Link prefetch={false} href="/teams" className="hover:text-white transition-colors">
-                2026 Teams &amp; Constructors
+                2027 Teams &amp; Constructors
               </Link>
             </li>
             <li>
@@ -111,8 +111,8 @@ export function Footer() {
               </Link>
             </li>
             <li>
-              <Link prefetch={false} href="/guides/2026-f1-active-aerodynamics-telemetry" className="hover:text-white transition-colors">
-                2026 Active Aero &amp; MGU-K
+              <Link prefetch={false} href="/guides/2027-f1-active-aerodynamics-telemetry" className="hover:text-white transition-colors">
+                2027 Active Aero &amp; MGU-K
               </Link>
             </li>
             <li>
@@ -196,8 +196,8 @@ export function Footer() {
               </Link>
             </li>
             <li>
-              <Link prefetch={false} href="/refund" className="hover:text-white transition-colors">
-                Refund & Cancellation
+              <Link prefetch={false} href="/cancellation" className="hover:text-white transition-colors">
+                Cancellation Policy
               </Link>
             </li>
           </ul>

@@ -107,7 +107,7 @@ export function StintVisualizer({ totalLaps: propTotalLaps }: { totalLaps?: numb
 
     // Fallback projection when GP hasn't raced yet
     const isHighDeg = totalLaps > 60 || selectedGP.overtakingDifficulty === "Low";
-    return PRO_DRIVERS.slice(0, 20).map((d, idx) => {
+    return PRO_DRIVERS.slice(0, 22).map((d, idx) => {
       const pos = idx + 1;
       let stints: DriverStintDisplay["stints"] = [];
       if (pos % 5 === 2) {

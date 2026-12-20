@@ -1,28 +1,27 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
-import { Calendar, MapPin, ChevronRight, Flag, Activity, Gauge } from "lucide-react";
+import { Calendar } from "lucide-react";
 import { QuickAnswer } from "@/components/ui/quick-answer";
 import { FAQAccordion } from "@/components/ui/faq-accordion";
 import { ProMarketingCard } from "@/components/pro/pro-marketing-card";
+import { LiveRacesGrid } from "@/components/racing/live-races-grid";
 import { getSeasonRacesEnriched } from "@/lib/api/f1-live-server";
+import { SEASON_SPRINT_ROUNDS, SEASON_TOTAL_ROUNDS, SEASON_YEAR } from "@/lib/season";
 
-export const revalidate = 3600; // ISR hourly to reduce Vercel ISR reads/writes
+export const revalidate = 300; // ISR 5 mins + client live sync
 
 const CANONICAL_URL = "https://www.formula1telemetry.com/races";
 
 export const metadata: Metadata = {
-  title: "2026 F1 Race Calendar & Results | Formula 1 Telemetry",
-  description:
-    "Explore the complete 2026 Formula 1 race schedule, Grand Prix dates, circuit specifications, telemetry overviews, and round results for all 23 rounds.",
+  title: `${SEASON_YEAR} F1 Race Calendar & Results`,
+  description: `Explore the complete ${SEASON_YEAR} Formula 1 race schedule, Grand Prix dates, 10 Sprint weekends, circuit specifications, telemetry overviews, and round results for all ${SEASON_TOTAL_ROUNDS} rounds.`,
   alternates: {
     canonical: CANONICAL_URL,
   },
   openGraph: {
-    title: "2026 F1 Race Calendar & Results | Formula 1 Telemetry",
-    description:
-      "Complete 2026 Formula 1 season calendar with circuit telemetry benchmarks, session schedules, and race results.",
+    title: `${SEASON_YEAR} F1 Race Calendar & Results | Formula 1 Telemetry`,
+    description: `Complete ${SEASON_YEAR} Formula 1 season calendar with circuit telemetry benchmarks, session schedules, and race results.`,
     url: CANONICAL_URL,
     type: "website",
   },
@@ -30,24 +29,22 @@ export const metadata: Metadata = {
 
 const RACES_FAQS = [
   {
-    question: "How many races are on the 2026 Formula 1 calendar?",
-    answer:
-      "The 2026 Formula 1 World Championship schedule features 23 official Grand Prix rounds spanning across Europe, the Americas, Asia, Australia, and the Middle East.",
+    question: `How many races are on the ${SEASON_YEAR} Formula 1 calendar?`,
+    answer: `The ${SEASON_YEAR} Formula 1 World Championship schedule features ${SEASON_TOTAL_ROUNDS} official Grand Prix rounds including ${SEASON_SPRINT_ROUNDS} Sprint weekends, spanning Europe, the Americas, Asia, Australia, and the Middle East with Portimão and Istanbul Park returning to the calendar.`,
   },
   {
     question: "How quickly are F1 telemetry and race results published?",
     answer:
-      "Official race results, qualifying classifications, and lap timing charts are published within 15 minutes of session completion. Car telemetry overlays and tyre degradation models are processed continuously throughout race weekends.",
+      "Official race results, qualifying classifications, and lap timing charts sync automatically within minutes of session completion. Live timing, mini-sectors, and car telemetry overlays update in real time throughout race weekends.",
   },
   {
-    question: "Where can I view circuit telemetry parameters like top speed and DRS zones?",
+    question: "Where can I view circuit telemetry parameters like top speed and active aero zones?",
     answer:
       "Each Grand Prix round links to its dedicated race detail and circuit telemetry benchmark page, detailing track length, turn count, heavy braking zones (>4.8G deceleration), full throttle percentage, and speed trap benchmarks.",
   },
   {
-    question: "What is the fastest track on the 2026 F1 calendar?",
-    answer:
-      "Monza (Autodromo Nazionale Monza, Round 13) is the fastest circuit on the 2026 calendar, featuring an average lap speed exceeding 260 km/h and top speed traps reaching 354.2 km/h at the Variante del Rettifilo.",
+    question: `What is the fastest track on the ${SEASON_YEAR} F1 calendar?`,
+    answer: `Monza (Autodromo Nazionale Monza, Round 14) is the fastest circuit on the ${SEASON_YEAR} calendar, featuring an average lap speed exceeding 260 km/h and top speed traps reaching 354.2 km/h at the Variante del Rettifilo.`,
   },
 ];
 
@@ -107,114 +104,35 @@ export default async function RacesPage() {
 
         {/* Page Header */}
         <header className="space-y-3">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge variant="racing" className="text-xs">SEASON SCHEDULE</Badge>
-            <span className="text-xs font-mono text-zinc-500">23 OFFICIAL ROUNDS</span>
+            <span className="text-xs font-mono text-zinc-500">
+              {SEASON_TOTAL_ROUNDS} OFFICIAL ROUNDS • {SEASON_SPRINT_ROUNDS} SPRINT WEEKENDS
+            </span>
           </div>
           <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight uppercase flex items-center gap-3">
             <Calendar className="w-8 h-8 sm:w-10 h-10 text-racing-red" />
-            <span>2026 Formula 1 Grand Prix Calendar</span>
+            <span>{SEASON_YEAR} Formula 1 Grand Prix Calendar</span>
           </h1>
 
           <QuickAnswer
-            question="What is the 2026 Formula 1 schedule?"
-            answer="The 2026 Formula 1 championship consists of 23 Grand Prix rounds starting with the Australian Grand Prix at Albert Park in March and concluding in Abu Dhabi in December. Each round features complete lap timing data, fastest lap telemetry benchmarks, tyre compound degradation curves, and finishing classifications."
+            question={`What is the ${SEASON_YEAR} Formula 1 schedule?`}
+            answer={`The ${SEASON_YEAR} Formula 1 championship consists of ${SEASON_TOTAL_ROUNDS} Grand Prix rounds (including ${SEASON_SPRINT_ROUNDS} Sprint weekends), starting with the Bahrain Grand Prix at Sakhir on March 14 (following Bahrain pre-season testing Feb 24–27) and concluding in Abu Dhabi on December 12.`}
           />
 
           <p className="text-xs sm:text-sm text-zinc-400 max-w-2xl">
-            Complete official timetable, circuit telemetry benchmarks, speed trap velocities, and race outcomes for the 2026 World Championship.
+            Complete official timetable, circuit telemetry benchmarks, speed trap velocities, and live race outcomes for the {SEASON_YEAR} World Championship.
           </p>
         </header>
 
-        {/* Grid of 23 Races (Server-rendered HTML for search bots) */}
-        <section aria-label="Grand Prix Rounds" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {races.filter((r) => r.round > 0).map((race) => {
-            const isLive = race.status === "live";
-            const isCompleted = race.status === "completed";
-
-            return (
-              <article key={race.round}>
-                <Link href={`/races/${race.round}`} prefetch={false}>
-                  <Card className="hover:border-zinc-700 transition-all hover:-translate-y-1 bg-carbon-900/90 group h-full">
-                    <CardContent className="p-5 flex flex-col justify-between h-full space-y-4">
-                      <div className="flex items-start justify-between">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-zinc-500">
-                            ROUND {race.round}
-                          </span>
-                          <Badge
-                            variant={isLive ? "racing" : isCompleted ? "secondary" : "outline"}
-                            className={`text-[10px] ${isLive ? "bg-red-600 text-white animate-pulse" : ""}`}
-                          >
-                            {race.weekendInfo?.label || (isLive ? "LIVE NOW" : isCompleted ? "COMPLETED" : "UPCOMING")}
-                          </Badge>
-                        </div>
-                        <ChevronRight className="w-4 h-4 text-zinc-600 group-hover:text-white transition-colors" />
-                      </div>
-
-                      <div>
-                        <h2 className="font-extrabold text-lg text-white group-hover:text-racing-red transition-colors tracking-tight">
-                          {race.name}
-                        </h2>
-                        <div className="flex items-center gap-1.5 text-xs text-zinc-400 mt-1 font-mono">
-                          <MapPin className="w-3.5 h-3.5 text-zinc-500 shrink-0" />
-                          <span>{race.circuitName}</span>
-                          <span>•</span>
-                          <span>{race.country}</span>
-                        </div>
-                        {race.result ? (
-                          <div className="mt-2 text-xs font-mono text-amber-400 font-semibold flex items-center gap-1">
-                            <Flag className="w-3 h-3 text-racing-red" />
-                            <span>Winner: {race.result.winner}</span>
-                          </div>
-                        ) : isLive ? (
-                          <div className="mt-2 text-xs font-mono text-red-400 font-semibold flex items-center gap-1.5">
-                            <span className="w-2 h-2 rounded-full bg-racing-red animate-ping shrink-0" />
-                            <span>{race.weekendInfo?.detail || "Race Weekend in Progress"}</span>
-                          </div>
-                        ) : (
-                          <div className="mt-2 text-xs font-mono text-zinc-500 flex items-center gap-1">
-                            <Calendar className="w-3 h-3 text-zinc-600" />
-                            <span>Race Date: {race.date}</span>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="space-y-2 pt-3 border-t border-zinc-800/80 text-xs font-mono text-zinc-400">
-                        <div className="flex items-center justify-between">
-                          <span className="text-zinc-500">Circuit Specs:</span>
-                          <span className="text-zinc-200">{race.lapDistanceMeters}m • {race.turns} Turns</span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-zinc-500">Speed Trap:</span>
-                          <span className="text-amber-400 font-semibold">{race.topSpeedTrapKmH} km/h</span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span className="text-zinc-500">Overtaking:</span>
-                          <span className="text-zinc-300">{race.overtakingDifficulty} ({race.drsZones} DRS)</span>
-                        </div>
-                      </div>
-
-                      <div className="pt-2 flex items-center justify-between text-xs font-mono text-racing-cyan">
-                        <span className="flex items-center gap-1">
-                          <Activity className="w-3.5 h-3.5" />
-                          <span>Telemetry Profile</span>
-                        </span>
-                        <span className="text-[11px] text-zinc-500">Lap Record: {race.lapRecord.time}</span>
-                      </div>
-                    </CardContent>
-                  </Card>
-                </Link>
-              </article>
-            );
-          })}
-        </section>
+        {/* Grid of 24 Races (Server-rendered HTML + live browser sync) */}
+        <LiveRacesGrid initialRaces={races} />
 
         {/* Pro Marketing Banner for Race Calendar */}
         <ProMarketingCard
-          title="Analyze Flying Lap Telemetry for Every Race"
-          subtitle="Pro members get full throttle and braking telemetry traces, tyre degradation curves, and session replays across all 23 Grand Prix circuits."
-          contextTag="RACE TELEMETRY PASS"
+          title={`Follow Every ${SEASON_YEAR} Race Weekend From The Pitwall`}
+          subtitle={`Pro unlocks 60fps 22-car track maps, 350kW Overtake & X-Mode telemetry traces, tyre cliff alerts & 4x replays across all ${SEASON_TOTAL_ROUNDS} Grands Prix + ${SEASON_SPRINT_ROUNDS} Sprints for $9.99/mo.`}
+          contextTag={`${SEASON_YEAR} RACE TELEMETRY PASS`}
         />
 
         {/* Compact, Crawlable FAQ Accordion */}

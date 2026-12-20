@@ -2,8 +2,9 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { openf1 } from "@/lib/api/openf1";
+import { SEASON_YEAR } from "@/lib/season";
 
-export function useOpenF1Sessions(year: number = new Date().getFullYear()) {
+export function useOpenF1Sessions(year: number = SEASON_YEAR) {
   return useQuery({
     queryKey: ["openf1", "sessions", year],
     queryFn: () => openf1.getSessions(year),

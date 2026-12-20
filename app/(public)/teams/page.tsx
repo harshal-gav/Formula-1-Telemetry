@@ -8,22 +8,25 @@ import { FAQAccordion } from "@/components/ui/faq-accordion";
 import { ProMarketingCard } from "@/components/pro/pro-marketing-card";
 import { TEAM_PROFILES, normalizeTeamSlug } from "@/lib/teams";
 import { getLiveStandingsSnapshot } from "@/lib/api/f1-live-server";
+import {
+  SEASON_CONSTRUCTOR_COUNT,
+  SEASON_YEAR,
+  hasSeasonPointsStarted,
+} from "@/lib/season";
 
-export const revalidate = 3600; // ISR hourly to reduce Vercel ISR reads/writes
+export const revalidate = 900; // ISR 15 mins
 
 const CANONICAL_URL = "https://www.formula1telemetry.com/teams";
 
 export const metadata: Metadata = {
-  title: "2026 F1 Teams & Constructors Telemetry Profiles | F1 Telemetry",
-  description:
-    "Explore all 11 2026 Formula 1 constructors including Mercedes, Ferrari, Red Bull Racing, McLaren, Audi, and Cadillac with chassis specs, power units, and live points.",
+  title: `${SEASON_YEAR} F1 Teams & Constructors`,
+  description: `Explore all ${SEASON_CONSTRUCTOR_COUNT} ${SEASON_YEAR} Formula 1 constructors including Mercedes, Ferrari, Red Bull Racing, McLaren, Audi, and Cadillac with chassis specs, power units, and live points.`,
   alternates: {
     canonical: CANONICAL_URL,
   },
   openGraph: {
-    title: "2026 F1 Teams & Constructors Telemetry Profiles | F1 Telemetry",
-    description:
-      "Constructor profiles, 2026 power units, chassis codes, driver lineups, and telemetry benchmarks for all 11 Formula 1 teams.",
+    title: `${SEASON_YEAR} F1 Teams & Constructors Telemetry Profiles | F1 Telemetry`,
+    description: `Constructor profiles, ${SEASON_YEAR} power units, chassis codes, driver lineups, and telemetry benchmarks for all ${SEASON_CONSTRUCTOR_COUNT} Formula 1 teams.`,
     url: CANONICAL_URL,
     type: "website",
   },
@@ -31,6 +34,7 @@ export const metadata: Metadata = {
 
 export default async function TeamsDirectoryPage() {
   const { drivers, constructors } = await getLiveStandingsSnapshot();
+  const pointsStarted = hasSeasonPointsStarted(drivers);
 
   const mergedTeams = TEAM_PROFILES.map((profile) => {
     const live = constructors.find(
@@ -51,18 +55,18 @@ export default async function TeamsDirectoryPage() {
   const leader = mergedTeams[0];
   const faqs = [
     {
-      question: "How many constructors compete in the 2026 Formula 1 season?",
-      answer:
-        "11 Formula 1 constructors compete in the 2026 World Championship, including returning grid titans Mercedes, Ferrari, Red Bull Racing, and McLaren alongside works newcomer Audi and the expansion Cadillac F1 Team.",
+      question: `How many constructors compete in the ${SEASON_YEAR} Formula 1 season?`,
+      answer: `${SEASON_CONSTRUCTOR_COUNT} Formula 1 constructors compete in the ${SEASON_YEAR} World Championship: Mercedes, Ferrari, Red Bull Racing, McLaren, Racing Bulls, Alpine, Haas, Audi, Williams, Aston Martin, and Cadillac F1 Team.`,
     },
     {
-      question: "Which constructor leads the 2026 F1 championship?",
-      answer: `${leader.name} (${leader.fullName}) leads the 2026 Constructors' Championship with ${leader.points} points and ${leader.wins} Grand Prix victories using the ${leader.chassis} chassis and ${leader.powerUnit} power unit.`,
+      question: `Which constructor leads the ${SEASON_YEAR} F1 championship?`,
+      answer: pointsStarted
+        ? `${leader.name} (${leader.fullName}) leads the ${SEASON_YEAR} Constructors' Championship with ${leader.points} points and ${leader.wins} Grand Prix victories using the ${leader.chassis} chassis and ${leader.powerUnit} power unit.`
+        : `Entering Round 1 of ${SEASON_YEAR} in Bahrain, all ${SEASON_CONSTRUCTOR_COUNT} teams start on 0 points behind defending 2026 World Champions ${leader.name} (${leader.chassis}).`,
     },
     {
-      question: "Which engines and power units power F1 teams in 2026?",
-      answer:
-        "Five power unit manufacturers supply the 2026 grid: Mercedes-AMG HPP (Mercedes, McLaren, Alpine, Williams), Ferrari (Ferrari, Haas, Cadillac), Red Bull Ford Powertrains (Red Bull Racing, RB), Honda (Aston Martin), and Audi (Audi works team).",
+      question: `Which engines and power units power F1 teams in ${SEASON_YEAR}?`,
+      answer: `Five power unit manufacturers supply the ${SEASON_YEAR} grid under the revised 58/42 ICE-ERS split: Mercedes-AMG HPP (Mercedes, McLaren, Alpine, Williams), Ferrari (Ferrari, Haas, Cadillac), Red Bull Ford Powertrains (Red Bull Racing, RB), Honda (Aston Martin), and Audi (Audi works team).`,
     },
   ];
 
@@ -99,21 +103,27 @@ export default async function TeamsDirectoryPage() {
 
         <header className="space-y-3">
           <div className="flex items-center gap-2">
-            <Badge variant="racing" className="text-xs">2026 CONSTRUCTORS</Badge>
-            <span className="text-xs font-mono text-zinc-500">11 WORLD CHAMPIONSHIP TEAMS</span>
+            <Badge variant="racing" className="text-xs">{SEASON_YEAR} CONSTRUCTORS</Badge>
+            <span className="text-xs font-mono text-zinc-500">
+              {SEASON_CONSTRUCTOR_COUNT} WORLD CHAMPIONSHIP TEAMS
+            </span>
           </div>
           <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight uppercase flex items-center gap-3">
             <Shield className="w-8 h-8 sm:w-10 h-10 text-racing-red" />
-            <span>2026 Formula 1 Teams &amp; Constructors</span>
+            <span>{SEASON_YEAR} Formula 1 Teams &amp; Constructors</span>
           </h1>
 
           <QuickAnswer
-            question="Who are the 2026 Formula 1 teams and power unit suppliers?"
-            answer={`Eleven constructors compete in the 2026 Formula 1 championship led by ${leader.name} (${leader.points} pts, ${leader.wins} wins). The 2026 grid introduces Red Bull Ford Powertrains, Honda's Aston Martin works project, and debut entries from Audi and Cadillac alongside Mercedes and Ferrari.`}
+            question={`Who are the ${SEASON_YEAR} Formula 1 teams and power unit suppliers?`}
+            answer={
+              pointsStarted
+                ? `Eleven constructors compete in the ${SEASON_YEAR} Formula 1 championship led by ${leader.name} (${leader.points} pts, ${leader.wins} wins). Five engine suppliers power the grid: Mercedes, Ferrari, Red Bull Ford Powertrains, Honda (Aston Martin), and Audi.`
+                : `Eleven constructors compete in the ${SEASON_YEAR} Formula 1 championship, seeded behind defending champions ${leader.name} (${leader.chassis}), Ferrari (${mergedTeams.find((t) => t.id === "ferrari")?.chassis}), Red Bull Ford, and McLaren, alongside Audi and Cadillac entering their second season.`
+            }
           />
         </header>
 
-        <section aria-label="2026 Formula 1 Teams Grid" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <section aria-label={`${SEASON_YEAR} Formula 1 Teams Grid`} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {mergedTeams.map((team) => (
             <article key={team.id}>
               <Link href={`/teams/${team.id}`} prefetch={false}>
@@ -159,13 +169,13 @@ export default async function TeamsDirectoryPage() {
 
         <ProMarketingCard
           title="Compare Constructor Car Telemetry Head-to-Head"
-          subtitle="Overlay teammate and rival speed traces, braking points, and tyre stint decay across all 11 constructors."
+          subtitle={`Overlay teammate and rival speed traces, braking points, and tyre stint decay across all ${SEASON_CONSTRUCTOR_COUNT} constructors.`}
           contextTag="CONSTRUCTOR TELEMETRY"
         />
 
         <FAQAccordion
           items={faqs}
-          title="2026 F1 Constructors & Power Units FAQ"
+          title={`${SEASON_YEAR} F1 Constructors & Power Units FAQ`}
           subtitle="Technical breakdown of chassis designations, hybrid power units, and championship standings."
           className="pt-6 border-t border-zinc-800/80"
         />

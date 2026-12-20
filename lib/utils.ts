@@ -56,7 +56,7 @@ export function formatGap(gap: string | number | null | undefined): string {
 }
 
 /**
- * Format date string into human readable F1 weekend date (e.g. "Mar 22 - 24, 2026")
+ * Format date string into human readable F1 weekend date (e.g. "Mar 14, 2027")
  */
 export function formatRaceDate(dateString: string, timeString?: string): string {
   try {
@@ -97,14 +97,27 @@ export const TEAM_COLORS: Record<string, string> = {
   williams: "#64C4FF",
   haas: "#B6BABD",
   rb: "#6692FF",
-  sauber: "#52E252",
-  audi: "#52E252",
-  cadillac: "#C8102E",
+  sauber: "#F50537",
+  audi: "#F50537",
+  cadillac: "#D4AF37",
 };
 
 export function getTeamColor(constructorId: string | null | undefined): string {
   if (!constructorId) return "#71717a";
-  const id = constructorId.toLowerCase().replace(/[\s-]/g, "_");
-  return TEAM_COLORS[id] || "#71717a";
+  const raw = constructorId.toLowerCase().trim();
+  const id = raw.replace(/[\s-]+/g, "_");
+  if (TEAM_COLORS[id]) return TEAM_COLORS[id];
+  if (raw.includes("mercedes")) return TEAM_COLORS.mercedes;
+  if (raw.includes("ferrari")) return TEAM_COLORS.ferrari;
+  if (raw.includes("red bull")) return TEAM_COLORS.red_bull;
+  if (raw.includes("mclaren")) return TEAM_COLORS.mclaren;
+  if (raw.includes("racing bulls") || raw.includes("vcarb") || raw === "rb f1 team") return TEAM_COLORS.rb;
+  if (raw.includes("alpine")) return TEAM_COLORS.alpine;
+  if (raw.includes("haas")) return TEAM_COLORS.haas;
+  if (raw.includes("audi") || raw.includes("sauber")) return TEAM_COLORS.audi;
+  if (raw.includes("williams")) return TEAM_COLORS.williams;
+  if (raw.includes("aston")) return TEAM_COLORS.aston_martin;
+  if (raw.includes("cadillac")) return TEAM_COLORS.cadillac;
+  return "#71717a";
 }
 

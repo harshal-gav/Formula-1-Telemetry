@@ -137,7 +137,7 @@ export default async function Image() {
                 background: "#E10600",
               }}
             />
-            2026 LIVE PADDOCK SUITE
+            2027 PRO PITWALL • $9.99/MO
           </div>
         </div>
 
@@ -145,7 +145,7 @@ export default async function Image() {
         <div style={{ display: "flex", flexDirection: "column", gap: "14px", marginTop: "20px" }}>
           <h1
             style={{
-              fontSize: "58px",
+              fontSize: "56px",
               fontWeight: 900,
               lineHeight: 1.1,
               letterSpacing: "-0.02em",
@@ -153,7 +153,7 @@ export default async function Image() {
               margin: 0,
             }}
           >
-            High-Resolution Car Telemetry & Race Strategy Analytics
+            2027 F1 Live Telemetry, 60fps Map &amp; Race Strategy Pro
           </h1>
           <p
             style={{
@@ -164,7 +164,7 @@ export default async function Image() {
               maxWidth: "950px",
             }}
           >
-            Overlay speed, throttle, and brake traces between any two drivers. Simulate tyre degradation curves and scrub through interactive session replays.
+            Unlock dual-car 350kW Overtake &amp; X-Mode telemetry overlays, tyre degradation cliffs, 4x replays &amp; AI odds across all 24 rounds.
           </p>
         </div>
 

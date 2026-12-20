@@ -7,6 +7,7 @@ import {
   OpenF1Stint,
   OpenF1Weather,
 } from "./types";
+import { SEASON_YEAR } from "@/lib/season";
 
 const OPENF1_BASE_URL = "https://api.openf1.org/v1";
 
@@ -91,20 +92,20 @@ export const openf1 = {
   /**
    * Get sessions by year (and optionally meeting or type)
    */
-  async getSessions(year: number = new Date().getFullYear()): Promise<OpenF1Session[]> {
-    return fetchOpenF1<OpenF1Session[]>(`/sessions?year=${year}`, 30);
+  async getSessions(year: number = SEASON_YEAR): Promise<OpenF1Session[]> {
+    return fetchOpenF1<OpenF1Session[]>(`/sessions?year=${year}`, 5);
   },
 
   /**
    * Get latest session
    */
   async getLatestSession(): Promise<OpenF1Session | null> {
-    const currentYear = new Date().getFullYear();
+    const currentYear = Math.max(SEASON_YEAR, new Date().getFullYear());
     try {
-      const sessions = await fetchOpenF1<OpenF1Session[]>(`/sessions?session_name=Race&year=${currentYear}`, 30);
+      const sessions = await fetchOpenF1<OpenF1Session[]>(`/sessions?session_name=Race&year=${currentYear}`, 5);
       if (sessions && sessions.length > 0) return sessions[sessions.length - 1];
     } catch {}
-    const fallbackSessions = await fetchOpenF1<OpenF1Session[]>(`/sessions?session_name=Race&year=2026`, 30);
+    const fallbackSessions = await fetchOpenF1<OpenF1Session[]>(`/sessions?session_name=Race&year=${SEASON_YEAR}`, 5);
     return fallbackSessions.length > 0 ? fallbackSessions[fallbackSessions.length - 1] : null;
   },
 

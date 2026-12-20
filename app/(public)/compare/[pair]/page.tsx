@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { ArrowLeft, GitCompare, Activity, Zap, ArrowRight } from "lucide-react";
+import { ArrowLeft, GitCompare, Activity, ArrowRight } from "lucide-react";
 import { QuickAnswer } from "@/components/ui/quick-answer";
 import { FAQAccordion } from "@/components/ui/faq-accordion";
 import { ProMarketingCard } from "@/components/pro/pro-marketing-card";
 import { COMPARE_PAIRS, parseComparePair } from "@/lib/compare-pairs";
 import { getLiveStandingsSnapshot } from "@/lib/api/f1-live-server";
+import { SEASON_YEAR, hasSeasonPointsStarted } from "@/lib/season";
 
-export const revalidate = 21600; // ISR 6 hours to conserve Vercel ISR quota
+export const revalidate = 900; // ISR 15 mins
 
 export function generateStaticParams() {
   return COMPARE_PAIRS.map((p) => ({ pair: p.slug }));
@@ -29,19 +29,19 @@ export async function generateMetadata({
 
   if (!driver1 || !driver2) {
     return {
-      title: "F1 Driver Telemetry Comparison | Formula 1 Telemetry",
-      description: "Side-by-side 2026 Formula 1 driver telemetry and points comparison.",
+      title: "F1 Driver Telemetry Comparison",
+      description: `Side-by-side ${SEASON_YEAR} Formula 1 driver telemetry and points comparison.`,
     };
   }
 
-  const title = `${driver1.name} vs ${driver2.name} 2026 Telemetry & Stats | F1 Telemetry`;
-  const description = `Compare ${driver1.name} (${driver1.constructorName}) vs ${driver2.name} (${driver2.constructorName}): 2026 points, race wins, pace offset delta, and throttle aggression.`;
+  const title = `${driver1.name} vs ${driver2.name} ${SEASON_YEAR} Telemetry`;
+  const description = `Compare ${driver1.name} (${driver1.constructorName}) vs ${driver2.name} (${driver2.constructorName}): ${SEASON_YEAR} points, race wins, pace offset delta, and throttle aggression.`;
 
   return {
     title,
     description: description.slice(0, 160),
     alternates: { canonical: `${CANONICAL_BASE}/${pair}` },
-    openGraph: { title, description, url: `${CANONICAL_BASE}/${pair}`, type: "website" },
+    openGraph: { title: `${title} | Formula 1 Telemetry`, description, url: `${CANONICAL_BASE}/${pair}`, type: "website" },
   };
 }
 
@@ -51,7 +51,12 @@ export default async function ComparePairPage({
   params: Promise<{ pair: string }>;
 }) {
   const { pair } = await params;
+  if (decodeURIComponent(pair).toLowerCase() === "bearman-vs-ocon") {
+    permanentRedirect("/compare/bearman-vs-camara");
+  }
+
   const { drivers } = await getLiveStandingsSnapshot();
+  const pointsStarted = hasSeasonPointsStarted(drivers);
   const { meta, driver1, driver2 } = parseComparePair(pair, drivers);
 
   if (!driver1 || !driver2) {
@@ -65,8 +70,10 @@ export default async function ComparePairPage({
 
   const faqs = [
     {
-      question: `Who is ahead in 2026 points: ${driver1.name} or ${driver2.name}?`,
-      answer: `${leader.name} leads the 2026 championship standings between the two with ${leader.seasonPoints} points (P${leader.championshipRank}, ${leader.wins} wins) compared to ${(leader === driver1 ? driver2 : driver1).name}'s ${(leader === driver1 ? driver2 : driver1).seasonPoints} points.`,
+      question: `Who is ahead in ${SEASON_YEAR} points: ${driver1.name} or ${driver2.name}?`,
+      answer: pointsStarted
+        ? `${leader.name} leads the ${SEASON_YEAR} championship standings between the two with ${leader.seasonPoints} points (P${leader.championshipRank}, ${leader.wins} wins) compared to ${(leader === driver1 ? driver2 : driver1).name}'s ${(leader === driver1 ? driver2 : driver1).seasonPoints} points.`
+        : `Both ${driver1.name} and ${driver2.name} start the ${SEASON_YEAR} championship at 0 points ahead of Round 1 in Bahrain, with ${driver1.name} seeded P${driver1.championshipRank} and ${driver2.name} seeded P${driver2.championshipRank}.`,
     },
     {
       question: `How do ${driver1.name} and ${driver2.name} compare on telemetry pace offset?`,
@@ -131,8 +138,12 @@ export default async function ComparePairPage({
           </h1>
 
           <QuickAnswer
-            question={`Who is leading the 2026 F1 comparison: ${driver1.name} or ${driver2.name}?`}
-            answer={`In the 2026 World Championship, ${driver1.name} (${driver1.constructorName}) sits P${driver1.championshipRank} with ${driver1.seasonPoints} points and ${driver1.wins} wins, while ${driver2.name} (${driver2.constructorName}) ranks P${driver2.championshipRank} with ${driver2.seasonPoints} points and ${driver2.wins} wins. Telemetry pace offset stands at ${paceDiff >= 0 ? `+${paceDiff}` : paceDiff} km/h in favor of ${paceDiff >= 0 ? driver1.code : driver2.code}.`}
+            question={`Who is leading the ${SEASON_YEAR} F1 comparison: ${driver1.name} or ${driver2.name}?`}
+            answer={
+              pointsStarted
+                ? `In the ${SEASON_YEAR} World Championship, ${driver1.name} (${driver1.constructorName}) sits P${driver1.championshipRank} with ${driver1.seasonPoints} points and ${driver1.wins} wins, while ${driver2.name} (${driver2.constructorName}) ranks P${driver2.championshipRank} with ${driver2.seasonPoints} points and ${driver2.wins} wins. Telemetry pace offset stands at ${paceDiff >= 0 ? `+${paceDiff}` : paceDiff} km/h in favor of ${paceDiff >= 0 ? driver1.code : driver2.code}.`
+                : `Entering the ${SEASON_YEAR} championship, ${driver1.name} (${driver1.constructorName}, seeded P${driver1.championshipRank}) and ${driver2.name} (${driver2.constructorName}, seeded P${driver2.championshipRank}) both begin at 0 points. Telemetry pace offset currently favors ${paceDiff >= 0 ? driver1.code : driver2.code} by ${Math.abs(paceDiff)} km/h.`
+            }
           />
         </header>
 
@@ -183,7 +194,7 @@ export default async function ComparePairPage({
         <section aria-label="Telemetry Head-to-Head Matrix" className="space-y-4">
           <h2 className="text-lg font-bold text-white flex items-center gap-2">
             <GitCompare className="w-4 h-4 text-racing-red" />
-            <span>2026 Head-to-Head Comparison Matrix</span>
+            <span>{SEASON_YEAR} Head-to-Head Comparison Matrix</span>
           </h2>
           <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-carbon-900 shadow-xl">
             <table className="w-full text-left font-mono text-xs">
@@ -212,7 +223,7 @@ export default async function ComparePairPage({
                   <td className="py-2.5 px-4 text-right">{Math.abs(driver1.championshipRank - driver2.championshipRank)} pos</td>
                 </tr>
                 <tr>
-                  <td className="py-2.5 px-4 font-semibold text-white">2026 Race Wins</td>
+                  <td className="py-2.5 px-4 font-semibold text-white">{SEASON_YEAR} Race Wins</td>
                   <td className="py-2.5 px-4">{driver1.wins}</td>
                   <td className="py-2.5 px-4">{driver2.wins}</td>
                   <td className="py-2.5 px-4 text-right">{driver1.wins - driver2.wins} wins</td>
@@ -238,24 +249,24 @@ export default async function ComparePairPage({
           </div>
         </section>
 
+        <ProMarketingCard
+          title={`Overlay ${driver1.code} vs ${driver2.code} Live ${SEASON_YEAR} ECU Traces`}
+          subtitle={`Unlock corner-by-corner Speed, Throttle, Brake, Gear, X-Mode active aero & Time Delta overlays for any ${SEASON_YEAR} Grand Prix session — $9.99/mo.`}
+          contextTag={`${SEASON_YEAR} DUAL-DRIVER TELEMETRY`}
+        />
+
         <article className="p-6 sm:p-8 rounded-2xl bg-carbon-900/60 border border-zinc-800 space-y-4 text-sm text-zinc-300 leading-relaxed">
           <h2 className="text-xl font-bold text-white flex items-center gap-2">
             <Activity className="w-5 h-5 text-racing-red" />
             <span>Driving Style &amp; Lap Delta Telemetry Analysis</span>
           </h2>
           <p>
-            Comparing <strong>{driver1.name}</strong> (#{driver1.number}, {driver1.constructorName}) against <strong>{driver2.name}</strong> (#{driver2.number}, {driver2.constructorName}) highlights distinct approaches to braking release and corner-exit traction. Across representative dry qualifying laps in 2026, {driver1.name} records a calibrated pace offset of {driver1.speedOffset > 0 ? `+${driver1.speedOffset}` : driver1.speedOffset} km/h relative to the grid median, while {driver2.name} posts {driver2.speedOffset > 0 ? `+${driver2.speedOffset}` : driver2.speedOffset} km/h.
+            Comparing <strong>{driver1.name}</strong> (#{driver1.number}, {driver1.constructorName}) against <strong>{driver2.name}</strong> (#{driver2.number}, {driver2.constructorName}) highlights distinct approaches to braking release and corner-exit traction under the {SEASON_YEAR} technical regulations. Across representative dry qualifying baselines, {driver1.name} records a calibrated pace offset of {driver1.speedOffset > 0 ? `+${driver1.speedOffset}` : driver1.speedOffset} km/h relative to the grid median, while {driver2.name} posts {driver2.speedOffset > 0 ? `+${driver2.speedOffset}` : driver2.speedOffset} km/h.
           </p>
           <p>
             In traction-limited acceleration zones exiting slow-speed hairpins, {driver1.name}&apos;s throttle pickup rate ({driver1.throttleAggression}x) versus {driver2.name}&apos;s ({driver2.throttleAggression}x) dictates early gear-sync deployment through gears 2 to 5, directly impacting end-of-straight speed trap totals and tyre thermal degradation over heavy-fuel Sunday stints.
           </p>
         </article>
-
-        <ProMarketingCard
-          title={`Overlay ${driver1.code} vs ${driver2.code} Live OpenF1 Lap Traces`}
-          subtitle="Load real corner-by-corner Speed, Throttle, Brake, Gear, and Time Delta channels for any 2026 Grand Prix session."
-          contextTag="DUAL-DRIVER TELEMETRY OVERLAY"
-        />
 
         <FAQAccordion items={faqs} title={`${driver1.name} vs ${driver2.name} FAQ`} />
       </div>

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -56,7 +56,7 @@ const GUIDES_DATA: Record<string, GuideContent> = {
     category: "Telemetry Analysis",
     readTime: "7 min read",
     datePublished: "2026-03-05T00:00:00Z",
-    dateModified: "2026-11-10T18:00:00Z",
+    dateModified: "2026-12-20T00:00:00Z",
     author: {
       name: "Marcus Vance",
       role: "Lead Motorsport Telemetry Engineer",
@@ -169,7 +169,7 @@ const GUIDES_DATA: Record<string, GuideContent> = {
     category: "Race Strategy",
     readTime: "6 min read",
     datePublished: "2026-03-12T00:00:00Z",
-    dateModified: "2026-11-10T18:00:00Z",
+    dateModified: "2026-12-20T00:00:00Z",
     author: {
       name: "Marcus Vance",
       role: "Lead Motorsport Telemetry Engineer",
@@ -262,7 +262,7 @@ const GUIDES_DATA: Record<string, GuideContent> = {
     category: "Aerodynamics",
     readTime: "5 min read",
     datePublished: "2026-03-20T00:00:00Z",
-    dateModified: "2026-11-10T18:00:00Z",
+    dateModified: "2026-12-20T00:00:00Z",
     author: {
       name: "Marcus Vance",
       role: "Lead Motorsport Telemetry Engineer",
@@ -353,7 +353,7 @@ const GUIDES_DATA: Record<string, GuideContent> = {
     category: "Tyre Dynamics",
     readTime: "8 min read",
     datePublished: "2026-03-25T00:00:00Z",
-    dateModified: "2026-11-10T18:00:00Z",
+    dateModified: "2026-12-20T00:00:00Z",
     author: {
       name: "Marcus Vance",
       role: "Lead Motorsport Telemetry Engineer",
@@ -438,16 +438,16 @@ const GUIDES_DATA: Record<string, GuideContent> = {
       </div>
     ),
   },
-  "2026-f1-active-aerodynamics-telemetry": {
-    slug: "2026-f1-active-aerodynamics-telemetry",
-    title: "2026 F1 Active Aerodynamics (X-Mode/Z-Mode) & MGU-K Telemetry Explained",
-    metaTitle: "2026 F1 Active Aero & MGU-K Telemetry Explained",
+  "2027-f1-active-aerodynamics-telemetry": {
+    slug: "2027-f1-active-aerodynamics-telemetry",
+    title: "2027 F1 Active Aerodynamics (X-Mode/Z-Mode) & 58/42 Hybrid Telemetry",
+    metaTitle: "2027 F1 Active Aero & 58/42 MGU-K Telemetry Explained",
     description:
-      "Understand 2026 Formula 1 active aerodynamics, X-Mode low drag vs Z-Mode high downforce, 350kW MGU-K electrical deployment, and telemetry speed curve signatures.",
-    category: "2026 Regulations",
+      "Understand 2027 Formula 1 active aerodynamics, X-Mode low drag vs Z-Mode high downforce, 420kW ICE / 300kW MGU-K (58/42 split), 375kW harvesting, and Overtake Mode telemetry.",
+    category: "2027 Regulations",
     readTime: "8 min read",
     datePublished: "2026-04-02T00:00:00Z",
-    dateModified: "2026-12-06T12:00:00Z",
+    dateModified: "2026-12-20T00:00:00Z",
     author: {
       name: "Elena Rostova",
       role: "Senior Data Architect & Aerodynamics Specialist",
@@ -458,30 +458,30 @@ const GUIDES_DATA: Record<string, GuideContent> = {
       role: "Lead Motorsport Telemetry Engineer",
     },
     directAnswer:
-      "Under the 2026 Formula 1 regulations, cars combine a 50/50 split between internal combustion power and a 350kW MGU-K electric motor with movable front and rear wings switching between high-downforce cornering trim (Z-Mode) and low-drag straight-line trim (X-Mode). In telemetry, energy harvesting and deployment appear as subtle mid-straight acceleration inflections.",
+      "Under the 2027 Formula 1 regulations, cars run a rebalanced 58% ICE (420kW) / 42% electric (300kW MGU-K, 375kW regen) split paired with active front and rear wings switching between Z-Mode cornering downforce and X-Mode low-drag straightline trim, plus a 350kW Overtake Mode override within 1 second.",
     faqs: [
       {
-        question: "What is X-Mode vs Z-Mode in 2026 Formula 1 aerodynamics?",
+        question: "What is X-Mode vs Z-Mode in 2027 Formula 1 aerodynamics?",
         answer:
-          "Z-Mode sets front and rear wing elements to higher angles for maximum cornering downforce, while X-Mode trims both wings flat on designated straights to slash aerodynamic drag and conserve hybrid battery energy.",
+          "Z-Mode sets front and rear wing elements to higher angles for maximum cornering downforce, while X-Mode trims both wings flat on designated straights for all cars to slash drag—now paired with a 300mm bib setback and revised floor aerodynamics in 2027.",
       },
       {
-        question: "How does the 350kW 2026 MGU-K affect straight-line speed traces?",
+        question: "How do the 2027 58/42 power unit and 350kW Overtake Mode affect telemetry?",
         answer:
-          "At roughly 290-330 km/h, teams taper MGU-K electrical deployment to prevent running dry before braking zones, creating a characteristic inflection in the top-speed acceleration curve compared with Manual Override attack laps.",
+          "Increasing ICE output to 420kW (+5% fuel flow) and regen to 375kW reduces extreme lift-and-coast on straights, while cars within 1 second unlock 350kW Overtake Mode (~0.5MJ extra electrical deployment) visible as stronger top-end acceleration past 290 km/h.",
       },
     ],
     contentHtml: (
       <div className="space-y-8 text-zinc-300 leading-relaxed text-sm">
         <section className="space-y-3">
           <h2 className="text-xl sm:text-2xl font-bold text-white">
-            Active Aerodynamics &amp; 50/50 Hybrid Energy in 2026
+            Active Aerodynamics &amp; Rebalanced 58/42 Hybrid Energy in 2027
           </h2>
           <p>
-            The 2026 technical rulebook transformed Formula 1 car behavior on telemetry traces. Without MGU-H recovery and with MGU-K electrical output tripled to 350kW, drivers harvest heavily under braking and balance electrical deployment across long full-throttle corridors like Baku, Monza, and Lusail.
+            Building on the 2026 regulation reset, the 2027 FIA rulebook rebalances power delivery from 53/47 toward a 58% ICE / 42% electric split: internal combustion output climbs from 400kW to 420kW via higher fuel flow while standard MGU-K deployment trims to 300kW and braking regeneration rises to 375kW.
           </p>
           <p>
-            Simultaneously, movable front and rear aero planes allow every car to cut straight-line drag dynamically without waiting for a 1-second DRS trigger, while trailing cars within one second unlock Manual Override Mode for extra top-end MGU-K boost past 290 km/h.
+            On telemetry speed traces, this cuts mid-straight battery derating across power temples like Monza, Jeddah, and Baku. Movable X-Mode/Z-Mode wing actuation continues across all 22 cars, while trailing cars inside one second receive 350kW Overtake Mode electrical override instead of legacy mechanical DRS.
           </p>
         </section>
       </div>
@@ -496,7 +496,7 @@ const GUIDES_DATA: Record<string, GuideContent> = {
     category: "Timing Loops",
     readTime: "6 min read",
     datePublished: "2026-05-10T00:00:00Z",
-    dateModified: "2026-12-06T12:00:00Z",
+    dateModified: "2026-12-20T00:00:00Z",
     author: {
       name: "Marcus Vance",
       role: "Lead Motorsport Telemetry Engineer",
@@ -542,7 +542,7 @@ const GUIDES_DATA: Record<string, GuideContent> = {
     category: "Race Engineering",
     readTime: "7 min read",
     datePublished: "2026-06-18T00:00:00Z",
-    dateModified: "2026-12-06T12:00:00Z",
+    dateModified: "2026-12-20T00:00:00Z",
     author: {
       name: "David Chen",
       role: "Full-Stack Motorsport Systems Engineer",
@@ -588,7 +588,7 @@ const GUIDES_DATA: Record<string, GuideContent> = {
     category: "Vehicle Dynamics",
     readTime: "7 min read",
     datePublished: "2026-07-12T00:00:00Z",
-    dateModified: "2026-12-06T12:00:00Z",
+    dateModified: "2026-12-20T00:00:00Z",
     author: {
       name: "Marcus Vance",
       role: "Lead Motorsport Telemetry Engineer",
@@ -637,11 +637,14 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
+  if (slug === "2026-f1-active-aerodynamics-telemetry") {
+    permanentRedirect("/guides/2027-f1-active-aerodynamics-telemetry");
+  }
   const guide = GUIDES_DATA[slug];
 
   if (!guide) {
     return {
-      title: "Technical Guide | Formula 1 Telemetry",
+      title: "Technical Guide",
       description: "Formula 1 telemetry and race engineering technical guides.",
     };
   }
@@ -670,6 +673,9 @@ export default async function GuideDetailPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
+  if (slug === "2026-f1-active-aerodynamics-telemetry") {
+    permanentRedirect("/guides/2027-f1-active-aerodynamics-telemetry");
+  }
   const guide = GUIDES_DATA[slug];
 
   if (!guide) {
@@ -807,7 +813,7 @@ export default async function GuideDetailPage({
                 Reviewed by {guide.reviewer.name}
               </span>
               <span>•</span>
-              <span>Updated Dec 6, 2026</span>
+              <span>Updated Dec 20, 2026 • 2027 Ready</span>
             </div>
           </div>
         </header>

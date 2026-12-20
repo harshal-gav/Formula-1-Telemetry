@@ -15,6 +15,8 @@ import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ProBadge } from "@/components/layout/pro-badge";
+import { ProMarketingCard } from "@/components/pro/pro-marketing-card";
+import { SubscribeButton } from "@/components/pro/subscribe-button";
 import {
   GrandPrixCircuit,
   findNextUpcomingGrandPrix,
@@ -22,6 +24,7 @@ import {
   findLatestCompletedGrandPrix,
 } from "@/lib/grand-prix";
 import { PRO_DRIVERS } from "@/lib/drivers";
+import { SEASON_TOTAL_ROUNDS, SEASON_YEAR } from "@/lib/season";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Trophy,
@@ -81,11 +84,11 @@ interface WeekendApiResponse {
 }
 
 const FALLBACK_CONSTRUCTOR_ROWS = [
-  { position: "1", id: "mercedes", name: "Mercedes", points: "709", wins: "13" },
-  { position: "2", id: "ferrari", name: "Ferrari", points: "531", wins: "2" },
-  { position: "3", id: "red_bull", name: "Red Bull Racing", points: "456", wins: "4" },
-  { position: "4", id: "mclaren", name: "McLaren", points: "456", wins: "3" },
-  { position: "5", id: "rb", name: "RB F1 Team", points: "116", wins: "0" },
+  { position: "1", id: "mercedes", name: "Mercedes", points: "0", wins: "0" },
+  { position: "2", id: "ferrari", name: "Ferrari", points: "0", wins: "0" },
+  { position: "3", id: "red_bull", name: "Red Bull Racing", points: "0", wins: "0" },
+  { position: "4", id: "mclaren", name: "McLaren", points: "0", wins: "0" },
+  { position: "5", id: "rb", name: "RB F1 Team", points: "0", wins: "0" },
 ];
 
 export default function DashboardPage() {
@@ -96,69 +99,94 @@ export default function DashboardPage() {
   const { data: weekendData, isLoading: weekendLoading } = useQuery<WeekendApiResponse>({
     queryKey: ["f1", "weekend"],
     queryFn: async () => {
-      const res = await fetch("/api/f1/weekend?slim=1");
+      const res = await fetch("/api/f1/weekend");
       if (!res.ok) throw new Error("Failed to load live weekend status");
       return res.json();
     },
-    staleTime: (query) => (query.state.data?.liveRaceSummary?.isLive ? 15 * 1000 : 5 * 60 * 1000),
+    staleTime: (query) => (query.state.data?.liveRaceSummary?.isLive ? 15 * 1000 : 60 * 1000),
     refetchInterval: (query) =>
-      query.state.data?.liveRaceSummary?.isLive || query.state.data?.liveGP ? 20000 : false,
+      query.state.data?.liveRaceSummary?.isLive || query.state.data?.liveGP ? 20000 : 60000,
     refetchIntervalInBackground: false,
   });
 
-  // Real-time SSE live stream ONLY locally; in production Dashboard uses CDN-cached /api/f1/weekend?slim=1
+  // Real-time SSE live stream locally; in production Dashboard uses Edge-cached /api/telemetry/live?slim=1 polling
   const liveGpId = weekendData?.liveGP?.id;
   const liveGpRound = weekendData?.liveGP?.round;
+  const isLiveRaceStream = Boolean(weekendData?.liveRaceSummary?.isLive || weekendData?.liveGP);
   useEffect(() => {
     const allowSSE =
       process.env.NEXT_PUBLIC_ENABLE_SSE === "1" ||
       (typeof window !== "undefined" &&
         (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1"));
-    if (!allowSSE || !liveGpId || liveGpRound === undefined) return;
-    const es = new EventSource(
-      `/api/telemetry/live/stream?gpId=${encodeURIComponent(liveGpId)}&round=${liveGpRound}`
-    );
-    es.onmessage = (evt) => {
-      try {
-        const delta = JSON.parse(evt.data);
-        if (!delta?.latestFrame?.rows) return;
-        queryClient.setQueryData<WeekendApiResponse>(["f1", "weekend"], (prev) => {
-          if (!prev) return prev;
-          return {
-            ...prev,
-            liveRaceSummary: {
-              isLive: Boolean(delta.session?.isLive),
-              sessionName: delta.session?.sessionName || "Race",
-              currentLap: delta.latestFrame.lap,
-              totalLaps: delta.totalLaps,
-              trackStatus: delta.latestFrame.flagStatus,
-              weather: {
-                trackTemp: delta.weather?.trackTemp ?? 30,
-                airTemp: delta.weather?.airTemp ?? 26,
-                condition: delta.weather?.condition ?? "CLEAR",
-              },
-              topDrivers: (delta.latestFrame.rows as any[]).slice(0, 10).map((r) => ({
-                position: r.position,
-                code: r.code,
-                fullName: r.fullName,
-                teamColor: r.teamColor,
-                gapToLeader: r.gapToLeader,
-                tyreCompound: r.tyreCompound,
-                tyreAge: r.tyreAge,
-                lastLapTime: r.lastLapTime,
-              })),
+    if (!liveGpId || liveGpRound === undefined) return;
+
+    const applyDelta = (delta: any) => {
+      if (!delta?.latestFrame?.rows) return;
+      queryClient.setQueryData<WeekendApiResponse>(["f1", "weekend"], (prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          liveRaceSummary: {
+            isLive: Boolean(delta.session?.isLive),
+            sessionName: delta.session?.sessionName || "Race",
+            currentLap: delta.latestFrame.lap,
+            totalLaps: delta.totalLaps,
+            trackStatus: delta.latestFrame.flagStatus,
+            weather: {
+              trackTemp: delta.weather?.trackTemp ?? 30,
+              airTemp: delta.weather?.airTemp ?? 26,
+              condition: delta.weather?.condition ?? "CLEAR",
             },
-          };
-        });
+            topDrivers: (delta.latestFrame.rows as any[]).slice(0, 10).map((r) => ({
+              position: r.position,
+              code: r.code,
+              fullName: r.fullName,
+              teamColor: r.teamColor,
+              gapToLeader: r.gapToLeader,
+              tyreCompound: r.tyreCompound,
+              tyreAge: r.tyreAge,
+              lastLapTime: r.lastLapTime,
+            })),
+          },
+        };
+      });
+    };
+
+    if (allowSSE) {
+      const es = new EventSource(
+        `/api/telemetry/live/stream?gpId=${encodeURIComponent(liveGpId)}&round=${liveGpRound}`
+      );
+      es.onmessage = (evt) => {
+        try {
+          applyDelta(JSON.parse(evt.data));
+        } catch {}
+      };
+      return () => es.close();
+    }
+
+    if (!isLiveRaceStream) return;
+    let stopped = false;
+    const pollSlim = async () => {
+      if (stopped || (typeof document !== "undefined" && document.visibilityState !== "visible")) return;
+      try {
+        const res = await fetch(
+          `/api/telemetry/live?gpId=${encodeURIComponent(liveGpId)}&round=${liveGpRound}&slim=1`
+        );
+        if (res.ok) applyDelta(await res.json());
       } catch {}
     };
-    return () => es.close();
-  }, [liveGpId, liveGpRound, queryClient]);
+    const timer = setInterval(pollSlim, 6000);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [liveGpId, liveGpRound, isLiveRaceStream, queryClient]);
 
-  const { data: races, isLoading: racesLoading } = useRaces("current");
-  const { data: driverStandings, isLoading: driversLoading } = useDriverStandings("current");
-  const { data: constructorStandings, isLoading: constrLoading } = useConstructorStandings("current");
-  const { data: lastRace, isLoading: lastRaceLoading } = useRaceResults("current", "last");
+  const seasonStr = String(SEASON_YEAR);
+  const { data: races, isLoading: racesLoading } = useRaces(seasonStr);
+  const { data: driverStandings, isLoading: driversLoading } = useDriverStandings(seasonStr);
+  const { data: constructorStandings, isLoading: constrLoading } = useConstructorStandings(seasonStr);
+  const { data: lastRace, isLoading: lastRaceLoading } = useRaceResults(seasonStr, "last");
 
   const now = new Date();
   const fallbackLive = weekendData?.liveGP ?? findCurrentLiveGrandPrix(undefined, now);
@@ -166,7 +194,13 @@ export default function DashboardPage() {
   const fallbackLast = weekendData?.latestCompletedGP ?? findLatestCompletedGrandPrix(undefined, now);
 
   const matchJolpicaRace = (round?: number | string) =>
-    round ? races?.find((r) => r.round?.toString() === round.toString()) : undefined;
+    round
+      ? races?.find(
+          (r) =>
+            r.round?.toString() === round.toString() &&
+            (!r.season || Number(r.season) === SEASON_YEAR)
+        )
+      : undefined;
 
   const liveMatch = matchJolpicaRace(fallbackLive?.round);
   const upcomingMatch = matchJolpicaRace(fallbackUpcoming?.round);
@@ -215,19 +249,29 @@ export default function DashboardPage() {
           </div>
           <p className="text-xs text-zinc-400 mt-1">
             Welcome back, <span className="text-zinc-200 font-semibold">{user?.displayName || user?.email || "Racer"}</span>.
-            Real-time 2026 championship pulse and standings.
+            Real-time {SEASON_YEAR} championship pulse and standings.
           </p>
         </div>
 
         {!isPro && (
-          <Link href="/pricing">
-            <Button variant="racing" size="sm" className="font-semibold text-xs gap-1.5 shadow-md shadow-racing-red/20">
-              <Sparkles className="w-3.5 h-3.5" />
-              Upgrade to Pro ($9.99/mo)
-            </Button>
-          </Link>
+          <div className="w-full sm:w-auto">
+            <SubscribeButton
+              size="sm"
+              text={`Unlock ${SEASON_YEAR} Pro ($9.99/mo)`}
+              className="sm:w-auto text-xs px-4"
+            />
+          </div>
         )}
       </div>
+
+      {!isPro && (
+        <ProMarketingCard
+          compact
+          title={`Upgrade Your Paddock to ${SEASON_YEAR} Pro Analytics`}
+          subtitle="Unlock live 60fps 22-car track maps, dual-driver 350kW Overtake telemetry, tyre degradation cliffs, 4x session replay & AI podium predictions right now."
+          contextTag="INSTANT PRO CHECKOUT"
+        />
+      )}
 
       {/* Main Grid: Live / Upcoming Grand Prix & Latest Podium */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -450,7 +494,7 @@ export default function DashboardPage() {
               <CardHeader>
                 <div className="flex items-center justify-between">
                   <Badge variant="outline" className="text-[10px] font-mono text-amber-400 border-amber-500/40">
-                    2026 WORLD CHAMPIONSHIP
+                    {SEASON_YEAR} WORLD CHAMPIONSHIP
                   </Badge>
                   <span className="text-xs font-mono text-emerald-400 font-bold">SEASON CONCLUDED</span>
                 </div>
@@ -459,7 +503,7 @@ export default function DashboardPage() {
                 </CardTitle>
                 <CardDescription className="text-xs text-zinc-300 flex items-center gap-1.5">
                   <Trophy className="w-3.5 h-3.5 text-amber-400" />
-                  All 23 Grand Prix rounds completed. Telemetry and classifications finalized.
+                  All {SEASON_TOTAL_ROUNDS} Grand Prix rounds completed. Telemetry and classifications finalized.
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -585,7 +629,34 @@ export default function DashboardPage() {
                 </div>
               </CardContent>
             </Card>
-          ) : null}
+          ) : (
+            <Card className="border-zinc-800 bg-carbon-900/90 shadow-xl h-full flex flex-col justify-between">
+              <CardHeader className="pb-3">
+                <div className="flex justify-between items-center">
+                  <Badge variant="outline" className="text-[10px] font-mono text-racing-cyan border-cyan-500/40">
+                    {SEASON_YEAR} SEASON BUILD-UP
+                  </Badge>
+                  <span className="text-[11px] font-mono text-zinc-500">{SEASON_TOTAL_ROUNDS} ROUNDS</span>
+                </div>
+                <CardTitle className="text-base font-bold text-white mt-1">
+                  Pre-Season Testing &amp; Title Defense
+                </CardTitle>
+              </CardHeader>
+
+              <CardContent className="space-y-3 text-xs font-mono">
+                <div className="p-2.5 rounded-lg bg-zinc-950 border border-zinc-800 space-y-1">
+                  <span className="text-zinc-500 text-[10px] uppercase block">Official Pre-Season Test</span>
+                  <span className="font-bold text-white block">Bahrain International Circuit (Sakhir)</span>
+                  <span className="text-racing-cyan text-[11px] block">February 24–27, 2027</span>
+                </div>
+                <div className="p-2.5 rounded-lg bg-zinc-950 border border-zinc-800 space-y-1">
+                  <span className="text-zinc-500 text-[10px] uppercase block">Defending Champions</span>
+                  <span className="font-bold text-amber-400 block">Andrea Kimi Antonelli &amp; Mercedes</span>
+                  <span className="text-zinc-400 text-[11px] block">2027 Grid: 11 Teams • 22 Drivers • 10 Sprints</span>
+                </div>
+              </CardContent>
+            </Card>
+          )}
         </div>
       </div>
 
@@ -599,7 +670,7 @@ export default function DashboardPage() {
                 Driver Championship Leaders
               </CardTitle>
               <CardDescription className="text-xs text-zinc-400">
-                Top 5 title contenders in the 2026 season.
+                Top 5 title contenders in the {SEASON_YEAR} season.
               </CardDescription>
             </div>
             <Link href="/standings">

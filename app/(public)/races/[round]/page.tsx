@@ -6,29 +6,22 @@ import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
   MapPin,
-  Calendar,
   ArrowLeft,
   Activity,
-  Gauge,
-  Disc3,
   Timer,
-  Zap,
-  HelpCircle,
-  Flag,
   Shield,
   Layers,
-  Clock,
-  CheckCircle2,
-  Trophy,
 } from "lucide-react";
 import { QuickAnswer } from "@/components/ui/quick-answer";
 import { ProMarketingCard } from "@/components/pro/pro-marketing-card";
+import { LiveRaceCenterClient } from "@/components/racing/live-race-center-client";
 import { GRAND_PRIX_LIST, GrandPrixCircuit } from "@/lib/grand-prix";
 import { PRO_DRIVERS } from "@/lib/drivers";
+import { SEASON_TOTAL_ROUNDS, SEASON_YEAR } from "@/lib/season";
 import { getRoundLiveDetails } from "@/lib/api/f1-live-server";
 import { getSignalRWeekendSummary } from "@/lib/api/f1-signalr-live";
 
-export const revalidate = 1800; // ISR every 30 mins (live banner uses Edge-cached API)
+export const revalidate = 300; // ISR every 5 mins + live client sync component
 
 export function generateStaticParams() {
   return GRAND_PRIX_LIST.filter((gp) => gp.round > 0).map((gp) => ({ round: gp.round.toString() }));
@@ -56,13 +49,13 @@ export async function generateMetadata({
 
   if (!gp) {
     return {
-      title: "Grand Prix Round | Formula 1 Telemetry",
+      title: "Grand Prix Round",
       description: "Formula 1 race telemetry traces, circuit speeds, and session classifications.",
     };
   }
 
-  const title = `${gp.name} Telemetry & Results | F1 Telemetry`;
-  const description = `Analyze the 2026 ${gp.name} at ${gp.circuitName}. High-resolution speed trap velocity of ${gp.topSpeedTrapKmH} km/h, ${gp.turns} turns, tyre degradation, and telemetry benchmarks.`;
+  const title = `${gp.name} ${SEASON_YEAR} Telemetry & Results`;
+  const description = `Analyze the ${SEASON_YEAR} ${gp.name} at ${gp.circuitName}. High-resolution speed trap velocity of ${gp.topSpeedTrapKmH} km/h, ${gp.turns} turns, tyre degradation, and telemetry benchmarks.`;
 
   return {
     title,
@@ -71,7 +64,7 @@ export async function generateMetadata({
       canonical: `${CANONICAL_BASE}/${gp.round}`,
     },
     openGraph: {
-      title,
+      title: `${title} | Formula 1 Telemetry`,
       description,
       url: `${CANONICAL_BASE}/${gp.round}`,
       type: "website",
@@ -108,7 +101,7 @@ export default async function RaceDetailPage({
     "@context": "https://schema.org",
     "@type": "SportsEvent",
     "@id": `${canonicalUrl}/#event`,
-    name: `2026 ${gp.name}`,
+    name: `${SEASON_YEAR} ${gp.name}`,
     description: gp.description,
     startDate: startIso,
     endDate: endIso,
@@ -141,8 +134,8 @@ export default async function RaceDetailPage({
 
   const raceFaqs = [
     {
-      question: `When is the 2026 ${gp.name} and how many laps is the race?`,
-      answer: `The 2026 ${gp.name} takes place on ${gp.date} at ${gp.circuitName} (${gp.country}) over ${gp.totalLaps} race laps covering ${gp.lapDistanceMeters.toLocaleString()} meters per lap.`,
+      question: `When is the ${SEASON_YEAR} ${gp.name} and how many laps is the race?`,
+      answer: `The ${SEASON_YEAR} ${gp.name} takes place on ${gp.date} at ${gp.circuitName} (${gp.country}) over ${gp.totalLaps} race laps covering ${gp.lapDistanceMeters.toLocaleString()} meters per lap.`,
     },
     {
       question: `What is the top speed trap and lap record at ${gp.circuitName}?`,
@@ -208,7 +201,7 @@ export default async function RaceDetailPage({
             className="inline-flex items-center gap-1.5 text-xs font-mono text-zinc-400 hover:text-white transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to 2026 Calendar</span>
+            <span>Back to {SEASON_YEAR} Calendar</span>
           </Link>
           <nav aria-label="Breadcrumb" className="text-xs font-mono text-zinc-500 hidden sm:flex items-center gap-2">
             <Link href="/" className="hover:text-zinc-300">Home</Link>
@@ -222,13 +215,18 @@ export default async function RaceDetailPage({
         {/* Hero Header */}
         <header className="p-6 sm:p-8 rounded-2xl bg-carbon-900 border border-zinc-800 shadow-2xl relative overflow-hidden space-y-4">
           <div className="flex flex-wrap items-center gap-2.5">
-            <Badge variant="racing" className="text-xs font-mono">ROUND {gp.round} OF 23</Badge>
+            <Badge variant="racing" className="text-xs font-mono">ROUND {gp.round} OF {SEASON_TOTAL_ROUNDS}</Badge>
             <Badge
               variant={isLive ? "racing" : isCompleted ? "secondary" : "outline"}
               className={`text-xs ${isLive ? "bg-red-600 text-white animate-pulse" : ""}`}
             >
               {weekendInfo.label}
             </Badge>
+            {gp.sprintWeekend && (
+              <Badge variant="outline" className="text-xs font-mono text-amber-400 border-amber-500/40">
+                SPRINT WEEKEND
+              </Badge>
+            )}
             <span className="text-xs font-mono text-zinc-400">{gp.country} ({gp.date})</span>
           </div>
 
@@ -257,226 +255,25 @@ export default async function RaceDetailPage({
           </div>
         </header>
 
-        {/* Live Session / Weekend Alert Banner */}
-        {isLive && (
-          <section aria-label="Live Session Progress" className="p-6 rounded-2xl bg-carbon-900 border border-red-500/40 shadow-xl space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-white font-bold text-base">
-                <span className="w-2.5 h-2.5 rounded-full bg-racing-red animate-ping" />
-                <span>
-                  {weekendInfo.stage === "race_live" || weekendInfo.stage === "session_live"
-                    ? `${weekendInfo.activeSession?.name || "Grand Prix"} Live Now`
-                    : `${gp.name} Race Weekend Underway`}
-                </span>
-              </div>
-              <Badge variant="racing" className="text-[10px] animate-pulse">{weekendInfo.label}</Badge>
-            </div>
-            <p className="text-xs font-mono text-zinc-300">
-              {weekendInfo.detail}. Real-time session schedules and Qualifying/Race classifications at {gp.circuitName} update automatically as FIA timing publishes telemetry.
-            </p>
-            {liveSummary?.isLive && liveSummary.topDrivers.length > 0 && (
-              <div className="pt-2 space-y-2 border-t border-zinc-800">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-mono">
-                  <span className="text-red-400 font-bold">
-                    LIVE {liveSummary.sessionName.toUpperCase()} • LAP {liveSummary.currentLap}/{liveSummary.totalLaps}
-                  </span>
-                  <span className="text-zinc-300">
-                    Track Status: <strong className="text-white">{liveSummary.trackStatus}</strong> • Track {liveSummary.weather.trackTemp}°C ({liveSummary.weather.condition})
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 text-xs font-mono">
-                  {liveSummary.topDrivers.slice(0, 10).map((drv) => (
-                    <div
-                      key={drv.code}
-                      className="p-2.5 rounded-lg bg-zinc-950/90 border border-zinc-800 flex items-center justify-between gap-2"
-                    >
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="text-amber-400 font-bold">P{drv.position}</span>
-                        <span
-                          className="w-1.5 h-3.5 rounded-full shrink-0"
-                          style={{ backgroundColor: drv.teamColor }}
-                        />
-                        <span className="text-white font-bold truncate">{drv.code}</span>
-                      </div>
-                      <div className="text-right shrink-0">
-                        <span className="block text-zinc-200">{drv.gapToLeader}</span>
-                        <span className="block text-[10px] text-zinc-500">
-                          {drv.tyreCompound} ({drv.tyreAge}L)
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-                <div className="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-zinc-800/80">
-                  <span className="text-[11px] font-mono text-zinc-400">
-                    Want real-time 60fps track map, all 22 cars, 24 mini-sectors, FIA Radio &amp; Telemetry traces?
-                  </span>
-                  <Link href="/pro/live-timing">
-                    <Button variant="racing" size="sm" className="text-xs font-mono gap-1.5 shadow-md shadow-racing-red/30">
-                      <Zap className="w-3.5 h-3.5 fill-white" />
-                      <span>Open Live 60fps Tracker &amp; Timing (Pro)</span>
-                    </Button>
-                  </Link>
-                </div>
-              </div>
-            )}
-          </section>
-        )}
+        {/* Live-synced Race Progress, Weekend Session Timetable, Classifications & Qualifying */}
+        <LiveRaceCenterClient
+          round={gp.round}
+          initialGp={gp}
+          initialWeekendInfo={weekendInfo}
+          initialSessions={sessions}
+          initialRaceResults={raceResults}
+          initialQualifyingResults={qualifyingResults}
+          initialEffectiveResult={effectiveResult}
+          initialLiveSummary={liveSummary}
+        />
 
-        {/* Weekend Session Schedule Strip */}
-        {sessions.length > 0 && (
-          <section aria-label="Grand Prix Weekend Schedule" className="p-5 rounded-2xl bg-carbon-900/80 border border-zinc-800 space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm font-bold text-white uppercase tracking-wide flex items-center gap-2">
-                <Clock className="w-4 h-4 text-racing-red" />
-                <span>Weekend Session Timetable (UTC)</span>
-              </h2>
-              <span className="text-[11px] font-mono text-zinc-500">{sessions.length} SESSIONS</span>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 font-mono text-xs">
-              {sessions.map((s) => (
-                <div
-                  key={`${s.name}-${s.dateStart}`}
-                  className={`p-3 rounded-xl border ${
-                    s.status === "live"
-                      ? "border-red-500 bg-red-950/30"
-                      : s.status === "completed"
-                      ? "border-emerald-500/30 bg-zinc-950/80"
-                      : "border-zinc-800 bg-zinc-950/60"
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-1 mb-1">
-                    <span className="font-bold text-white truncate">{s.name}</span>
-                    {s.status === "completed" ? (
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    ) : s.status === "live" ? (
-                      <span className="text-[10px] text-red-400 font-bold animate-pulse">LIVE</span>
-                    ) : (
-                      <span className="text-[10px] text-zinc-500">NEXT</span>
-                    )}
-                  </div>
-                  <span className="text-[11px] text-zinc-400 block">
-                    {s.dateStart.slice(0, 10)} • {s.dateStart.slice(11, 16)} UTC
-                  </span>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* Official Race Result Card if Completed */}
-        {effectiveResult && (
-          <section aria-label="Official Race Classification" className="p-6 rounded-2xl bg-carbon-900 border border-zinc-800 shadow-xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                <Flag className="w-4 h-4 text-racing-red" />
-                <span>Official Race Classification &amp; Podium Finishes</span>
-              </h2>
-              <Badge variant="secondary" className="text-[10px] font-mono">OFFICIAL TIMING</Badge>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="p-4 rounded-xl bg-carbon-950/70 border border-amber-500/30">
-                <span className="text-[10px] font-mono text-amber-400 font-bold block uppercase">P1 Winner</span>
-                <span className="text-base font-bold text-white block">{effectiveResult.winner}</span>
-                <span className="text-xs text-zinc-400 block">{effectiveResult.team} • {effectiveResult.winningTime}</span>
-              </div>
-              <div className="p-4 rounded-xl bg-carbon-950/70 border border-zinc-700">
-                <span className="text-[10px] font-mono text-zinc-400 font-bold block uppercase">P2 Podium</span>
-                <span className="text-base font-bold text-white block">{effectiveResult.p2}</span>
-                <span className="text-xs text-zinc-500 block">Official Classification</span>
-              </div>
-              <div className="p-4 rounded-xl bg-carbon-950/70 border border-amber-700/30">
-                <span className="text-[10px] font-mono text-amber-600 font-bold block uppercase">P3 Podium</span>
-                <span className="text-base font-bold text-white block">{effectiveResult.p3}</span>
-                <span className="text-xs text-zinc-500 block">Official Classification</span>
-              </div>
-            </div>
-            {effectiveResult.fastestLap && (
-              <div className="pt-2 border-t border-zinc-800/80 flex items-center justify-between text-xs font-mono text-racing-cyan">
-                <span>Fastest Lap Honor: <strong>{effectiveResult.fastestLap}</strong></span>
-                <span className="text-zinc-500 text-[11px]">Fastest Race Lap</span>
-              </div>
-            )}
-
-            {raceResults.length > 0 && (
-              <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-carbon-950/60 mt-4">
-                <table className="w-full text-left font-mono text-xs">
-                  <thead className="bg-zinc-950 text-zinc-400 text-[11px] uppercase border-b border-zinc-800">
-                    <tr>
-                      <th scope="col" className="py-2 px-3">Pos</th>
-                      <th scope="col" className="py-2 px-3">Driver</th>
-                      <th scope="col" className="py-2 px-3 hidden sm:table-cell">Constructor</th>
-                      <th scope="col" className="py-2 px-3 text-center">Grid</th>
-                      <th scope="col" className="py-2 px-3 text-center hidden md:table-cell">Laps</th>
-                      <th scope="col" className="py-2 px-3">Time / Status</th>
-                      <th scope="col" className="py-2 px-3 text-right">Pts</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-zinc-800/60 text-zinc-300">
-                    {raceResults.map((r) => (
-                      <tr key={`${r.position}-${r.Driver.driverId}`} className="hover:bg-zinc-800/30">
-                        <td className="py-2 px-3 font-bold text-white">P{r.position}</td>
-                        <td className="py-2 px-3 font-semibold text-white">
-                          {r.Driver.givenName} {r.Driver.familyName}
-                        </td>
-                        <td className="py-2 px-3 text-zinc-400 hidden sm:table-cell">{r.Constructor.name}</td>
-                        <td className="py-2 px-3 text-center text-zinc-400">P{r.grid}</td>
-                        <td className="py-2 px-3 text-center text-zinc-400 hidden md:table-cell">{r.laps}</td>
-                        <td className="py-2 px-3 text-zinc-300">{r.Time?.time || r.status}</td>
-                        <td className="py-2 px-3 text-right font-bold text-amber-400">{r.points}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-        )}
-
-        {/* Official Qualifying Classification / Starting Grid */}
-        {qualifyingResults.length > 0 && (
-          <section aria-label="Qualifying Classification" className="p-6 rounded-2xl bg-carbon-900 border border-zinc-800 shadow-xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                <Trophy className="w-4 h-4 text-amber-400" />
-                <span>Official Qualifying Classification &amp; Starting Grid</span>
-              </h2>
-              <Badge variant="outline" className="text-[10px] font-mono text-amber-400 border-amber-500/40">
-                {qualifyingResults.length} DRIVERS CLASSIFIED
-              </Badge>
-            </div>
-            <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-carbon-950/60">
-              <table className="w-full text-left font-mono text-xs">
-                <thead className="bg-zinc-950 text-zinc-400 text-[11px] uppercase border-b border-zinc-800">
-                  <tr>
-                    <th scope="col" className="py-2 px-3">Pos</th>
-                    <th scope="col" className="py-2 px-3">Driver</th>
-                    <th scope="col" className="py-2 px-3 hidden sm:table-cell">Constructor</th>
-                    <th scope="col" className="py-2 px-3 text-right">Q1</th>
-                    <th scope="col" className="py-2 px-3 text-right hidden sm:table-cell">Q2</th>
-                    <th scope="col" className="py-2 px-3 text-right">Q3</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-zinc-800/60 text-zinc-300">
-                  {qualifyingResults.map((q) => (
-                    <tr key={`${q.position}-${q.Driver.driverId}`} className="hover:bg-zinc-800/30">
-                      <td className={`py-2 px-3 font-bold ${q.position === "1" ? "text-amber-400" : "text-white"}`}>
-                        P{q.position}
-                      </td>
-                      <td className="py-2 px-3 font-semibold text-white">
-                        {q.Driver.givenName} {q.Driver.familyName}
-                      </td>
-                      <td className="py-2 px-3 text-zinc-400 hidden sm:table-cell">{q.Constructor.name}</td>
-                      <td className="py-2 px-3 text-right text-zinc-400">{q.Q1 || "-"}</td>
-                      <td className="py-2 px-3 text-right text-zinc-400 hidden sm:table-cell">{q.Q2 || "-"}</td>
-                      <td className="py-2 px-3 text-right font-bold text-racing-cyan">{q.Q3 || q.Q2 || q.Q1 || "-"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        )}
+        {/* Immediate High-Intent Pro Conversion Strip for this Round */}
+        <ProMarketingCard
+          compact
+          title={`Follow ${SEASON_YEAR} ${gp.name} Live With All 6 Pro Tools`}
+          subtitle={`Watch 60fps car positions on ${gp.circuitName}, compare braking & 350kW Overtake traces, and track ${gp.totalLaps}-lap tyre strategy for $9.99/mo.`}
+          contextTag={`${SEASON_YEAR} ROUND ${gp.round} PITWALL`}
+        />
 
         {/* Circuit Telemetry Metric Cards */}
         <section aria-label="Key Telemetry Metrics" className="grid grid-cols-2 sm:grid-cols-4 gap-4">
@@ -522,7 +319,7 @@ export default async function RaceDetailPage({
 
           <div className="space-y-4 text-xs sm:text-sm text-zinc-300">
             <p>
-              The <strong>{gp.name}</strong> staged at the <strong>{gp.circuitName}</strong> represents a signature aerodynamic and mechanical benchmark on the 2026 Formula 1 championship calendar. Spanning an exact lap length of <strong>{gp.lapDistanceMeters.toLocaleString()} meters</strong>, cars negotiate {gp.turns} distinct corners requiring {gp.gearShiftsPerLap} gear shifts per completed lap. Power units operate at wide-open throttle for {gp.fullThrottlePercent}% of each tour, testing internal combustion efficiency, MGU-K energy harvesting on long straights, and aerodynamic drag efficiency across {gp.drsZones} designated DRS activation corridors.
+              The <strong>{gp.name}</strong> staged at the <strong>{gp.circuitName}</strong> represents a signature aerodynamic and mechanical benchmark on the {SEASON_YEAR} Formula 1 championship calendar. Spanning an exact lap length of <strong>{gp.lapDistanceMeters.toLocaleString()} meters</strong>, cars negotiate {gp.turns} distinct corners requiring {gp.gearShiftsPerLap} gear shifts per completed lap. Power units operate at wide-open throttle for {gp.fullThrottlePercent}% of each tour, testing internal combustion efficiency, 300kW–375kW MGU-K energy harvesting and deployment, and active aerodynamic drag efficiency across {gp.drsZones} primary X-Mode / Overtake detection corridors.
             </p>
             <p>
               Braking stability is paramount at {gp.circuitName}, with drivers braking down from terminal velocities of {gp.topSpeedTrapKmH} km/h into {gp.heavyBrakingZones} primary deceleration zones. The signature apex focus occurs at <strong>{gp.keyApexTurns}</strong>, where lateral tyre loading stresses both front and rear axles simultaneously. Teams frequently face trade-offs between aerodynamic downforce and top-end straight-line velocity. Running higher rear wing angles enhances corner-exit traction and reduces thermal tyre slip through mid-speed bends, but sacrifices up to 8-11 km/h at the main straight speed trap, leaving cars vulnerable during overtaking defense.

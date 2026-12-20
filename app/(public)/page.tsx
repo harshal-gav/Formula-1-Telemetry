@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -16,49 +17,67 @@ import {
   MapPin,
   TrendingUp,
   Zap,
+  ShieldCheck,
 } from "lucide-react";
 import { QuickAnswer } from "@/components/ui/quick-answer";
 import { FAQAccordion } from "@/components/ui/faq-accordion";
 import { ProMarketingCard } from "@/components/pro/pro-marketing-card";
+import { SubscribeButton } from "@/components/pro/subscribe-button";
 import { LazyTelemetryPreview } from "@/components/racing/lazy-telemetry-preview";
-import { PRO_DRIVERS } from "@/lib/drivers";
+import { LiveFocusBanner, LiveLeadersTicker } from "@/components/racing/live-focus-banner";
 import { GRAND_PRIX_LIST } from "@/lib/grand-prix";
 import { PRO_SUITE_FEATURES } from "@/lib/pro-features";
+import {
+  SEASON_CONSTRUCTOR_COUNT,
+  SEASON_DRIVER_COUNT,
+  SEASON_SPRINT_ROUNDS,
+  SEASON_TOTAL_ROUNDS,
+  SEASON_YEAR,
+} from "@/lib/season";
 import {
   getLiveStandingsSnapshot,
   getRoundLiveDetails,
   getSeasonRacesEnriched,
 } from "@/lib/api/f1-live-server";
 
-export const revalidate = 3600; // ISR hourly to conserve Vercel ISR quota
+export const revalidate = 300; // ISR 5 mins + client live sync on mount/live weekends
 
 const CANONICAL_URL = "https://www.formula1telemetry.com";
+
+export const metadata: Metadata = {
+  title: {
+    absolute: `${SEASON_YEAR} Formula 1 Telemetry | Live Timing, Traces & Pro Strategy`,
+  },
+  description: `Own the ${SEASON_YEAR} F1 pitwall: 60fps 22-car live track maps, 350kW Overtake & X-Mode traces, tyre degradation cliffs, 4x session replays & AI podium odds across all ${SEASON_TOTAL_ROUNDS} rounds.`,
+  alternates: {
+    canonical: CANONICAL_URL,
+  },
+};
 
 const FAQS = [
   {
     question: "What is F1 telemetry?",
     answer:
-      "F1 telemetry is real-time and post-session engineering data broadcast from over 300 sensors embedded in a Formula 1 car. Monitored channels include vehicle speed, throttle position percentage, brake pressure, gear selection, engine RPM, DRS flap activation, and tyre surface temperatures.",
+      "F1 telemetry is real-time and post-session engineering data broadcast from over 300 sensors embedded in a Formula 1 car. Monitored channels include vehicle speed, throttle position percentage, brake pressure, gear selection, engine RPM, active aerodynamics (X-Mode / Z-Mode), Overtake Mode electric power deploy, and tyre surface temperatures.",
   },
   {
     question: "How do I compare two drivers' laps?",
     answer:
-      "To compare two drivers' laps, overlay their speed, throttle, and braking traces against track distance on a shared telemetry chart. Diverging lines immediately reveal where one driver brakes earlier, carries higher minimum apex speed, or gets on the throttle quicker exiting corners.",
+      "To compare two drivers' laps, overlay their speed, throttle, and braking traces against track distance on a shared telemetry chart. Diverging lines immediately reveal where one driver brakes earlier, carries higher minimum apex speed, or deploys electric power quicker exiting corners.",
   },
   {
     question: "What does tyre degradation mean in F1?",
     answer:
-      "Tyre degradation in F1 refers to the thermal and mechanical loss of grip experienced by tyre compounds over consecutive laps. This degradation increases lap times by 0.05s to 0.18s per lap depending on compound hardness (Soft, Medium, Hard), track surface abrasiveness, and ambient track temperatures.",
+      "Tyre degradation in F1 refers to the thermal and mechanical loss of grip experienced by tyre compounds over consecutive laps. This degradation increases lap times by 0.04s to 0.22s per lap depending on compound hardness (Soft, Medium, Hard), track surface abrasiveness, and ambient track temperatures.",
   },
   {
     question: "Is Formula 1 Telemetry free?",
-    answer:
-      "Formula 1 Telemetry provides a generous Free Paddock tier that includes the complete 23-round season calendar, official driver standings, constructor standings, race results, and circuit guides. The Pro plan ($9.99/mo) unlocks high-resolution telemetry trace comparisons, tyre degradation models, session replays, and predictive race algorithms.",
+    answer: `Formula 1 Telemetry includes a 100% Free Paddock tier covering the complete ${SEASON_TOTAL_ROUNDS}-round ${SEASON_YEAR} race calendar, official driver standings (22 drivers), constructor standings (11 teams), race results, and circuit guides. Pro Analytics ($9.99/mo, zero long-term contracts, cancel anytime in 1 click) unlocks all 6 pitwall tools: 60fps live track map, dual-car ECU telemetry overlays, outlier-filtered lap charts, tyre degradation & undercut simulation, 4x session replay, and Monte Carlo outcome prediction.`,
   },
   {
     question: "Where does the data come from and how often is it updated?",
     answer:
-      "Data is aggregated from open timing feeds, car ECU loggers via the OpenF1 project, and official historical archives via the Jolpica Ergast API. Race schedules, standings, and classifications update within minutes of session completion.",
+      "Data is aggregated from live F1 SignalR timing streams, car ECU loggers via OpenF1, and official historical archives via the Jolpica Ergast API. Live weekend session timing updates in real time, and public championship feeds synchronize automatically within 60 seconds of official session updates.",
   },
   {
     question: "How accurate is the race predictor?",
@@ -68,12 +87,11 @@ const FAQS = [
   {
     question: "What is the difference between telemetry and timing data?",
     answer:
-      "Timing data measures elapsed time at fixed circuit checkpoints (sectors 1, 2, and 3 plus speed traps). Telemetry provides continuous, high-frequency (10Hz-300Hz) internal sensor readings recording physical driver inputs and car dynamics continuously throughout the entire lap.",
+      "Timing data measures elapsed time at fixed circuit checkpoints (sectors 1, 2, and 3 plus 24 mini-sectors and speed traps). Telemetry provides continuous, high-frequency sensor readings recording physical driver inputs, MGU-K electrical deployment, active aero states, and car dynamics throughout the entire lap.",
   },
   {
-    question: "Can I access telemetry data for all 23 Grand Prix circuits?",
-    answer:
-      "Yes. Pro subscribers can analyze telemetry traces, tyre degradation curves, and session replays across all 23 World Championship circuits, from the high-speed banks of Monza and Silverstone to street circuits like Monaco and Singapore.",
+    question: `Can I access telemetry data for all ${SEASON_TOTAL_ROUNDS} ${SEASON_YEAR} Grand Prix circuits?`,
+    answer: `Yes. Pro subscribers unlock all 6 telemetry and strategy tools across all ${SEASON_TOTAL_ROUNDS} ${SEASON_YEAR} World Championship circuits and ${SEASON_SPRINT_ROUNDS} Sprint weekends — including returning venues Portimão and Istanbul Park alongside Monza, Silverstone, Monaco, and Singapore.`,
   },
 ];
 
@@ -96,28 +114,39 @@ export default async function LandingPage() {
     "@context": "https://schema.org",
     "@type": "WebApplication",
     "@id": `${CANONICAL_URL}/#app`,
-    name: "Formula 1 Telemetry Suite",
+    name: `${SEASON_YEAR} Formula 1 Telemetry Suite`,
     url: CANONICAL_URL,
     applicationCategory: "SportsApplication",
     operatingSystem: "Web Browser",
     browserRequirements: "Requires JavaScript. Requires HTML5.",
-    description:
-      "Professional Formula 1 telemetry traces, tyre degradation modeling, session replays, and predictive race algorithms for motorsport engineers and fans.",
+    description: `${SEASON_YEAR} Formula 1 pitwall telemetry suite featuring 60fps 22-car GPS maps, 350kW Overtake & X-Mode traces, tyre degradation curves, 4x session replays, and Monte Carlo race prediction across all ${SEASON_TOTAL_ROUNDS} Grands Prix and ${SEASON_SPRINT_ROUNDS} Sprints.`,
+    featureList: [
+      "Real-Time SSE Live Timing & 60fps 22-Car GPS Circuit Tracker",
+      "Dual-Car 2027 ECU & Active Aero (X-Mode / 350kW Overtake) Overlays",
+      "Outlier-Filtered Lap Pace & Sector Consistency Charts",
+      "Tyre Stint Degradation Cliff & Undercut Simulator",
+      "Interactive 1x/2x/4x Grand Prix Session Replay Tower",
+      "Monte Carlo Qualifying-Calibrated Win & Podium Predictor",
+    ],
     offers: [
       {
         "@type": "Offer",
         name: "Free Paddock Tier",
         price: "0",
         priceCurrency: "USD",
-        description: "Official 23-round calendar, driver & constructor standings, and race classifications.",
+        priceValidUntil: `${SEASON_YEAR}-12-31`,
+        availability: "https://schema.org/InStock",
+        description: `Official ${SEASON_TOTAL_ROUNDS}-round ${SEASON_YEAR} calendar, driver & constructor standings, and race classifications.`,
       },
       {
         "@type": "Offer",
-        name: "Pro Monthly Plan",
+        name: `${SEASON_YEAR} Pro Monthly Pass`,
         price: "9.99",
         priceCurrency: "USD",
+        priceValidUntil: `${SEASON_YEAR}-12-31`,
+        availability: "https://schema.org/InStock",
         billingDuration: "P1M",
-        description: "Full dual-driver telemetry comparisons, tyre degradation simulator, session replays, and predictive race outcomes.",
+        description: `All 6 pitwall telemetry, live timing, tyre strategy, replay, and prediction tools across all ${SEASON_TOTAL_ROUNDS} ${SEASON_YEAR} rounds + ${SEASON_SPRINT_ROUNDS} Sprints.`,
       },
     ],
   };
@@ -153,129 +182,103 @@ export default async function LandingPage() {
           <div className="absolute top-10 right-10 w-72 h-72 bg-amber-500/10 rounded-full blur-[100px] pointer-events-none" />
 
           <div className="max-w-5xl mx-auto text-center space-y-6 relative">
-            {/* Prominent Latest / Live Race Quick-Access Card at Top of Site */}
-            {focusGP && (
-              <div className="max-w-4xl mx-auto p-3.5 sm:p-4 rounded-xl bg-carbon-900/95 border border-racing-red/40 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left">
-                <div className="space-y-1 min-w-0">
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
-                    <Badge
-                      variant={focusGP.status === "live" ? "racing" : "secondary"}
-                      className={`text-[10px] ${focusGP.status === "live" ? "bg-red-600 text-white animate-pulse" : ""}`}
-                    >
-                      {focusGP.status === "live"
-                        ? "LIVE RACE NOW"
-                        : focusGP.status === "completed"
-                        ? "LATEST GRAND PRIX"
-                        : "NEXT GRAND PRIX"}
-                    </Badge>
-                    <span className="text-zinc-400">
-                      ROUND {focusGP.round} OF 23 • {focusGP.circuitName}
-                    </span>
-                  </div>
-                  <p className="text-sm sm:text-base font-bold text-white truncate">
-                    {focusGP.name}
-                    {poleDriver ? (
-                      <span className="text-xs font-mono font-normal text-amber-400 ml-2">
-                        • Pole: {poleDriver.Driver.givenName} {poleDriver.Driver.familyName} ({poleDriver.Q3 || poleDriver.Q2 || poleDriver.Q1})
-                      </span>
-                    ) : focusGP.result?.winner ? (
-                      <span className="text-xs font-mono font-normal text-emerald-400 ml-2">
-                        • Winner: {focusGP.result.winner}
-                      </span>
-                    ) : focusGP.weekendInfo?.detail ? (
-                      <span className="text-xs font-mono font-normal text-zinc-400 ml-2">
-                        • {focusGP.weekendInfo.detail}
-                      </span>
-                    ) : null}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <Link href={`/races/${focusGP.round}`}>
-                    <Button variant="secondary" size="sm" className="text-xs font-mono h-8">
-                      Latest Race Center
-                    </Button>
-                  </Link>
-                  <Link href="/pro/live-timing">
-                    <Button variant="racing" size="sm" className="text-xs font-mono h-8 gap-1 shadow-md shadow-racing-red/30">
-                      <Zap className="w-3 h-3 fill-white" />
-                      Pro Live Analytics
-                    </Button>
-                  </Link>
-                </div>
-              </div>
-            )}
+            {/* Prominent Latest / Live Race Quick-Access Card at Top of Site (live-synced in browser) */}
+            <LiveFocusBanner
+              initialFocusGP={focusGP}
+              initialPole={
+                poleDriver
+                  ? {
+                      driverName: `${poleDriver.Driver.givenName} ${poleDriver.Driver.familyName}`,
+                      lapTime: poleDriver.Q3 || poleDriver.Q2 || poleDriver.Q1 || "",
+                    }
+                  : null
+              }
+              initialTopDrivers={topDrivers}
+              totalRounds={SEASON_TOTAL_ROUNDS}
+            />
 
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-zinc-900/90 border border-zinc-700/80 text-xs font-mono text-zinc-300 shadow-inner">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-racing-red/15 border border-racing-red/40 text-xs font-mono text-white shadow-inner">
               <span className="flex h-2 w-2 rounded-full bg-racing-red animate-pulse" />
-              <span>2026 WORLD CHAMPIONSHIP TELEMETRY SUITE</span>
+              <span>
+                {SEASON_YEAR} F1 SEASON • {SEASON_TOTAL_ROUNDS} RACES • {SEASON_SPRINT_ROUNDS} SPRINTS •{" "}
+                {SEASON_CONSTRUCTOR_COUNT} TEAMS • {SEASON_DRIVER_COUNT} DRIVERS
+              </span>
             </div>
 
-            <h1 className="text-4xl sm:text-6xl md:text-7xl font-black tracking-tight text-white uppercase">
-              Formula 1 Telemetry <br />
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-racing-red via-red-500 to-amber-500">
-                &amp; Race Analytics
+            <h1 className="text-4xl sm:text-6xl md:text-7xl font-black tracking-tight text-white uppercase leading-[1.03]">
+              Own The {SEASON_YEAR} F1 Pitwall <br />
+              <span className="text-transparent bg-clip-text bg-gradient-to-r from-racing-red via-red-500 to-amber-400">
+                Live Telemetry &amp; Pro Strategy
               </span>
             </h1>
 
+            <p className="max-w-2xl mx-auto text-sm sm:text-base md:text-lg text-zinc-300 leading-relaxed">
+              See what broadcast graphics never show: live 60fps 22-car GPS maps, 350kW Overtake overrides, X-Mode active aero deltas, tyre cliffs, 4x session replays, and AI podium odds — across all {SEASON_TOTAL_ROUNDS} {SEASON_YEAR} Grands Prix.
+            </p>
+
+            {/* Immediate High-Conversion CTA Strip */}
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
+              <div className="w-full sm:w-auto">
+                <SubscribeButton
+                  size="lg"
+                  text={`Unlock ${SEASON_YEAR} Pro Pass — $9.99/mo`}
+                  className="sm:w-auto px-7 text-sm"
+                />
+              </div>
+              <Link href={focusGP ? `/races/${focusGP.round}` : "/races"} className="w-full sm:w-auto">
+                <Button variant="outline" size="lg" className="w-full sm:w-auto text-sm">
+                  {focusGP ? `Explore ${focusGP.name}` : `Explore ${SEASON_YEAR} Calendar`}
+                </Button>
+              </Link>
+            </div>
+
+            {/* Instant Trust & Value Framing */}
+            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-[11px] font-mono text-zinc-400">
+              <span className="text-amber-300 font-bold">
+                All 6 Pro Tools Included (~$0.42/race)
+              </span>
+              <span>•</span>
+              <span className="flex items-center gap-1 text-emerald-400">
+                <ShieldCheck className="w-3.5 h-3.5" />
+                Instant Access • Zero Lock-In
+              </span>
+              <span>•</span>
+              <span>Cancel anytime in 1 click</span>
+            </div>
+
             {/* AEO Direct Answer Target Box */}
-            <div className="max-w-3xl mx-auto text-left">
+            <div className="max-w-3xl mx-auto text-left pt-2">
               <QuickAnswer
                 question="What is Formula 1 telemetry?"
                 answer="Formula 1 telemetry is real-time digital sensor data transmitted from an F1 car's Electronic Control Unit (ECU) across 300+ onboard sensors. It records throttle application, brake pressure, velocity, engine RPM, steering angle, and tyre surface temperatures to analyze lap time deltas and driving lines."
               />
             </div>
 
-            <p className="max-w-2xl mx-auto text-sm sm:text-base md:text-lg text-zinc-400 leading-relaxed">
-              Professional lap-by-lap telemetry traces, tyre degradation modeling, session replays,
-              and predictive race outcomes. Real-time telemetry and timing data engineered directly for motorsport fans.
-            </p>
-
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2">
-              <Link href="/pricing" className="w-full sm:w-auto">
-                <Button variant="racing" size="lg" className="w-full sm:w-auto font-bold tracking-wide gap-2 text-sm shadow-lg shadow-racing-red/30">
-                  <span>Unlock All 6 Pro Tools ($9.99/mo)</span>
-                  <ArrowRight className="w-4 h-4" />
-                </Button>
-              </Link>
-              <Link href={focusGP ? `/races/${focusGP.round}` : "/races"} className="w-full sm:w-auto">
-                <Button variant="outline" size="lg" className="w-full sm:w-auto text-sm">
-                  {focusGP ? `View ${focusGP.name}` : "Explore Free Paddock Calendar"}
-                </Button>
-              </Link>
-            </div>
-
-            {/* Championship Leaders Quick Ticker */}
-            <div className="pt-6 flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-xs font-mono text-zinc-400">
-              <span className="text-zinc-500 uppercase tracking-widest text-[11px]">Championship Leaders:</span>
-              {topDrivers.map((driver, idx) => (
-                <Link
-                  key={driver.id}
-                  href={`/drivers/${driver.id}`}
-                  prefetch={false}
-                  className="flex items-center gap-1.5 hover:text-white transition-colors"
-                >
-                  <span className="text-amber-400 font-bold">P{idx + 1}</span>
-                  <span className="text-white font-semibold">{driver.name}</span>
-                  <span className="text-zinc-500">({driver.seasonPoints} pts)</span>
-                </Link>
-              ))}
-            </div>
+            {/* Championship Leaders Quick Ticker (live-synced in browser) */}
+            <LiveLeadersTicker initialTopDrivers={topDrivers} />
           </div>
         </section>
 
         {/* 2. LIVE INTERACTIVE TELEMETRY PREVIEW (LAZY LOADED BELOW THE FOLD) */}
-        <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto w-full max-w-full overflow-hidden">
-          <div className="text-center space-y-2 mb-8">
+        <section className="py-16 px-4 sm:px-6 lg:px-8 max-w-6xl mx-auto w-full max-w-full overflow-hidden space-y-8">
+          <div className="text-center space-y-2">
             <Badge variant="racing" className="text-xs">PRO FEATURE PREVIEW</Badge>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
               High-Resolution Speed &amp; Throttle Traces
             </h2>
             <p className="text-xs sm:text-sm text-zinc-400 max-w-xl mx-auto">
-              Overlay two drivers on any Grand Prix circuit to pinpoint exactly where time is won or lost in braking zones, apex corners, and straights.
+              Overlay two drivers on any {SEASON_YEAR} Grand Prix circuit to pinpoint braking points, X-Mode wing swaps, 350kW Overtake boosts, and corner exits.
             </p>
           </div>
 
           <LazyTelemetryPreview />
+
+          <ProMarketingCard
+            compact
+            title={`Unlock Full ${SEASON_YEAR} ECU Telemetry & 60fps Live Track Map`}
+            subtitle={`Get unrestricted access to every qualifying & race lap across all ${SEASON_TOTAL_ROUNDS} rounds + ${SEASON_SPRINT_ROUNDS} Sprints for $9.99/mo.`}
+            contextTag={`${SEASON_YEAR} PITWALL PASS`}
+          />
         </section>
 
         {/* 3. COMPLETE 6-TOOL PRO ENGINEERING SUITE SHOWCASE */}
@@ -339,7 +342,7 @@ export default async function LandingPage() {
               <h2 className="text-2xl sm:text-3xl font-extrabold text-white">Circuit Telemetry Benchmarks</h2>
             </div>
             <Link href="/circuits" className="text-xs font-mono text-racing-red hover:underline flex items-center gap-1">
-              View all 23 circuits <ArrowRight className="w-3.5 h-3.5" />
+              View all {SEASON_TOTAL_ROUNDS} circuits <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 
@@ -469,27 +472,33 @@ export default async function LandingPage() {
         {/* Pro Marketing Section */}
         <section className="py-8 px-4 sm:px-6 lg:px-8 max-w-5xl mx-auto w-full max-w-full">
           <ProMarketingCard
-            title="Accelerate Your F1 Analysis with Pro"
-            subtitle="Get unlimited high-frequency speed overlays, tyre degradation curve models, and timing tower replays for $9.99/mo."
-            contextTag="FULL PRO MEMBERSHIP"
+            title={`Take Complete Control of the ${SEASON_YEAR} Season`}
+            subtitle={`Unlock all 6 live pitwall tools across all ${SEASON_TOTAL_ROUNDS} Grands Prix + ${SEASON_SPRINT_ROUNDS} Sprints — 60fps GPS map, dual-car ECU traces, tyre cliffs, replays & AI predictions for $9.99/mo.`}
+            contextTag={`${SEASON_YEAR} FULL PRO PASS`}
           />
         </section>
 
         {/* 7. CALL TO ACTION */}
         <section className="py-16 px-4 sm:px-6 lg:px-8 border-t border-zinc-800/60 bg-gradient-to-b from-carbon-900 to-carbon-950 text-center w-full max-w-full overflow-hidden">
           <div className="max-w-2xl mx-auto space-y-4">
+            <Badge variant="racing" className="text-xs font-mono">READY FOR ROUND 1</Badge>
             <h2 className="text-3xl sm:text-4xl font-black text-white uppercase tracking-tight">
-              Ready to Take The Pitwall?
+              Upgrade Your {SEASON_YEAR} Pitwall Today
             </h2>
-            <p className="text-sm text-zinc-400">
-              Join motorsport fans analyzing Grand Prix telemetry with professional precision.
+            <p className="text-sm text-zinc-300">
+              Start analyzing live F1 speed traps, X-Mode aerodynamics, 350kW Overtake timing, and tyre stint windows for $9.99/mo. Cancel anytime.
             </p>
-            <div className="pt-2">
-              <Link href="/pricing">
-                <Button variant="racing" size="lg" className="font-bold tracking-wide shadow-xl shadow-racing-red/25">
-                  Get Started with Pro Monthly ($9.99/mo)
-                </Button>
-              </Link>
+            <div className="pt-2 flex flex-col items-center gap-2">
+              <div className="w-full sm:w-auto">
+                <SubscribeButton
+                  size="lg"
+                  text={`Start ${SEASON_YEAR} Pro Monthly ($9.99/mo)`}
+                  className="sm:w-auto px-8"
+                />
+              </div>
+              <span className="text-[11px] font-mono text-zinc-400">
+                Instant access • Cancel anytime in 1 click • Apple Pay, Google Pay &amp; Cards accepted
+              </span>
             </div>
           </div>
         </section>

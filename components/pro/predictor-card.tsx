@@ -3,7 +3,9 @@
 import { useState, useMemo } from "react";
 import { useGP } from "@/context/gp-context";
 import { useProSession } from "@/hooks/use-pro-telemetry";
+import { useDriverStandings } from "@/hooks/use-jolpica";
 import { PRO_DRIVERS } from "@/lib/drivers";
+import { SEASON_YEAR } from "@/lib/season";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -28,11 +30,27 @@ import { Sparkles, AlertCircle, Search, Loader2, CheckCircle2 } from "lucide-rea
 
 function buildGridInputForCircuit(
   circuit: GrandPrixCircuit,
-  realQuali: QualifyingGridEntry[]
+  realQuali: QualifyingGridEntry[],
+  liveStandings: Array<{
+    Driver: { code?: string; permanentNumber?: string };
+    position: string;
+    points: string;
+  }> = []
 ): DriverPredictionInput[] {
+  const standingsByDriver = new Map<string, { rank: number; points: number }>();
+  for (const row of liveStandings) {
+    const rank = parseInt(row.position, 10) || 15;
+    const points = parseFloat(row.points) || 0;
+    if (row.Driver?.code) standingsByDriver.set(row.Driver.code.toUpperCase(), { rank, points });
+    if (row.Driver?.permanentNumber) standingsByDriver.set(`#${row.Driver.permanentNumber}`, { rank, points });
+  }
+
   if (realQuali.length > 0) {
     return realQuali.map((q) => {
       const pro = PRO_DRIVERS.find((p) => p.code === q.code || p.number === q.driverNumber);
+      const liveEntry =
+        standingsByDriver.get(q.code.toUpperCase()) ||
+        standingsByDriver.get(`#${q.driverNumber}`);
       return {
         driverId: pro?.id || q.code.toLowerCase(),
         driverName: q.fullName,
@@ -41,8 +59,8 @@ function buildGridInputForCircuit(
         constructorName: q.constructorName,
         gridPosition: q.gridPosition,
         qualifyingGapToPoleSeconds: q.gapToPoleSeconds,
-        seasonPoints: pro?.seasonPoints ?? 10,
-        driverChampionshipRank: pro?.championshipRank ?? 15,
+        seasonPoints: liveEntry?.points ?? pro?.seasonPoints ?? 0,
+        driverChampionshipRank: liveEntry?.rank ?? pro?.championshipRank ?? 15,
       };
     });
   }
@@ -51,7 +69,12 @@ function buildGridInputForCircuit(
   const isStreetOrTight = circuit.overtakingDifficulty === "High";
 
   const driversWithQuali = PRO_DRIVERS.slice(0, 22).map((driver) => {
-    let delta = (driver.championshipRank - 1) * 0.042 + driver.speedOffset * -0.06;
+    const liveEntry =
+      standingsByDriver.get(driver.code.toUpperCase()) ||
+      standingsByDriver.get(`#${driver.number}`);
+    const rank = liveEntry?.rank ?? driver.championshipRank;
+    const points = liveEntry?.points ?? driver.seasonPoints;
+    let delta = (rank - 1) * 0.042 + driver.speedOffset * -0.06;
     if (isPower && (driver.constructorId === "red_bull" || driver.constructorId === "ferrari")) {
       delta -= 0.06;
     } else if (isStreetOrTight && driver.constructorId === "mclaren") {
@@ -59,7 +82,7 @@ function buildGridInputForCircuit(
     }
     const roundVariance = ((driver.number * 3 + circuit.round * 7) % 11 - 5) * 0.015;
     delta += roundVariance;
-    return { driver, delta: Math.max(0, delta) };
+    return { driver, rank, points, delta: Math.max(0, delta) };
   });
 
   driversWithQuali.sort((a, b) => a.delta - b.delta);
@@ -73,8 +96,8 @@ function buildGridInputForCircuit(
     constructorName: item.driver.constructorName,
     gridPosition: idx + 1,
     qualifyingGapToPoleSeconds: Number((item.delta - poleDelta).toFixed(3)),
-    seasonPoints: item.driver.seasonPoints,
-    driverChampionshipRank: item.driver.championshipRank,
+    seasonPoints: item.points,
+    driverChampionshipRank: item.rank,
   }));
 }
 
@@ -88,6 +111,7 @@ export function PredictorCard() {
     "auto",
     true
   );
+  const { data: liveDriverStandings } = useDriverStandings(String(SEASON_YEAR));
 
   const nextUpcomingGP = useMemo(
     () => allGPs.find((gp) => gp.status === "upcoming" || gp.status === "live") || null,
@@ -113,8 +137,8 @@ export function PredictorCard() {
   );
 
   const gridInput = useMemo(
-    () => buildGridInputForCircuit(selectedGP, realQuali),
-    [selectedGP, realQuali]
+    () => buildGridInputForCircuit(selectedGP, realQuali, liveDriverStandings || []),
+    [selectedGP, realQuali, liveDriverStandings]
   );
 
   const predictions: PredictionResult[] = useMemo(

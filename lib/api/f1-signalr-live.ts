@@ -5,6 +5,7 @@ import crypto from "node:crypto";
 import { EventEmitter } from "node:events";
 import { GrandPrixCircuit } from "@/lib/grand-prix";
 import { PRO_DRIVERS } from "@/lib/drivers";
+import { SEASON_YEAR } from "@/lib/season";
 import {
   ProLiveTimingPayload,
   ProSessionPayload,
@@ -77,6 +78,7 @@ export const GP_MULTIVIEWER_KEY: Record<string, number> = {
   miami: 151,
   villeneuve: 23,
   monaco: 22,
+  portimao: 147,
   catalunya: 15,
   red_bull_ring: 19,
   silverstone: 2,
@@ -84,7 +86,9 @@ export const GP_MULTIVIEWER_KEY: Record<string, number> = {
   hungaroring: 4,
   zandvoort: 55,
   monza: 39,
+  madring: 153,
   baku: 144,
+  istanbul: 59,
   sepang: 19, // Fallback key if needed
   marina_bay: 61,
   americas: 9,
@@ -149,7 +153,7 @@ interface RawTrackTransform {
   miniSectorsIndexes?: number[];
 }
 
-const SIGNALR_SCHEMA_VERSION = 4;
+const SIGNALR_SCHEMA_VERSION = 5;
 
 const globalForSignalR = globalThis as unknown as {
   __f1SignalRState?: SignalRManagerState;
@@ -838,13 +842,30 @@ export async function ensureSignalRLiveConnected(): Promise<SignalRManagerState 
 export function doesSignalRMatchGP(state: SignalRManagerState, gp: GrandPrixCircuit): boolean {
   const sInfo = state.topics.SessionInfo;
   if (!sInfo) return false;
-  const loc = `${sInfo.Meeting?.Location || ""} ${sInfo.Meeting?.Name || ""} ${sInfo.Meeting?.Circuit?.ShortName || ""}`.toLowerCase();
+  // Date guard ensures historical/previous-season SignalR snapshots never attach to a different year's GP
+  const sStart = Date.parse(sInfo.StartDate || "");
+  const gpMs = Date.parse(`${gp.date}T12:00:00Z`);
+  if (!Number.isNaN(sStart) && !Number.isNaN(gpMs)) {
+    if (Math.abs(sStart - gpMs) > 7 * 24 * 60 * 60 * 1000) {
+      return false;
+    }
+  }
+  const loc = `${sInfo.Meeting?.Location || ""} ${sInfo.Meeting?.Name || ""} ${sInfo.Meeting?.Circuit?.ShortName || ""} ${sInfo.Meeting?.Country?.Name || ""}`.toLowerCase();
   const gpLoc = (gp.locality || gp.country || gp.name).toLowerCase();
   return (
     loc.includes(gpLoc) ||
     loc.includes(gp.id.replace(/_/g, " ")) ||
-    (gp.id === "yas_marina" && loc.includes("abu dhabi")) ||
-    (gp.id === "losail" && (loc.includes("qatar") || loc.includes("lusail")))
+    (gp.id === "sakhir" && (loc.includes("bahrain") || loc.includes("sakhir"))) ||
+    (gp.id === "jeddah" && (loc.includes("saudi") || loc.includes("jeddah"))) ||
+    (gp.id === "villeneuve" && (loc.includes("montreal") || loc.includes("montréal") || loc.includes("canada"))) ||
+    (gp.id === "portimao" && (loc.includes("portim") || loc.includes("portugal") || loc.includes("algarve"))) ||
+    (gp.id === "madring" && (loc.includes("madrid") || loc.includes("spain"))) ||
+    (gp.id === "istanbul" && (loc.includes("istanbul") || loc.includes("turkey") || loc.includes("türkiye"))) ||
+    (gp.id === "americas" && (loc.includes("austin") || loc.includes("united states"))) ||
+    (gp.id === "rodriguez" && loc.includes("mexico")) ||
+    (gp.id === "interlagos" && (loc.includes("são paulo") || loc.includes("sao paulo") || loc.includes("interlagos") || loc.includes("brazil"))) ||
+    (gp.id === "losail" && (loc.includes("qatar") || loc.includes("lusail"))) ||
+    (gp.id === "yas_marina" && loc.includes("abu dhabi"))
   );
 }
 
@@ -874,7 +895,7 @@ function rotatePoint(x: number, y: number, deg: number): { x: number; y: number 
 
 export async function getMultiviewerTrackMap(
   circuitKey: number,
-  year = 2026
+  year = SEASON_YEAR
 ): Promise<{ trackMap: TrackMapData; rawBox?: RawTrackTransform } | null> {
   const state = getInitialState();
   const s1Sample = Object.values<any>(state.topics?.TimingData?.Lines || {}).find(
@@ -923,7 +944,7 @@ export async function getMultiviewerTrackMap(
       miniSectorsIndexes?: number[];
     } | null = null;
 
-    const tryYears = Array.from(new Set([year, 2025, 2023, 2022, 2021, 2019, 2018]));
+    const tryYears = Array.from(new Set([year, 2026, 2025, 2023, 2022, 2021, 2019, 2018]));
     for (const tryYr of tryYears) {
       const res = await fetch(`https://api.multiviewer.app/api/v1/circuits/${circuitKey}/${tryYr}`, {
         headers: { "User-Agent": "Formula1Telemetry/1.0" },
@@ -1050,7 +1071,7 @@ export async function getMultiviewerTrackMapForGP(
 ): Promise<{ trackMap: TrackMapData; rawBox?: RawTrackTransform } | null> {
   const key = GP_MULTIVIEWER_KEY[gp.id];
   if (!key) return null;
-  const year = new Date(`${gp.date}T12:00:00Z`).getFullYear() || 2026;
+  const year = new Date(`${gp.date}T12:00:00Z`).getFullYear() || SEASON_YEAR;
   return getMultiviewerTrackMap(key, year);
 }
 
@@ -1373,7 +1394,7 @@ export async function getSignalRLiveTimingPayload(
 
   const sInfo = state.topics.SessionInfo || {};
   const circuitKey = Number(sInfo.Circuit?.Key || 70);
-  const year = new Date(sInfo.StartDate || gp.date).getFullYear() || 2026;
+  const year = new Date(sInfo.StartDate || gp.date).getFullYear() || SEASON_YEAR;
   const trackBundle = await getMultiviewerTrackMap(circuitKey, year);
 
   const { rows, overallBest } = buildLiveTimingRowsFromSignalR(state, gp, trackBundle);
@@ -1668,7 +1689,7 @@ export async function getSignalRLiveDelta(
 
   const sInfo = state.topics.SessionInfo || {};
   const circuitKey = Number(sInfo.Circuit?.Key || 70);
-  const year = new Date(sInfo.StartDate || gp.date).getFullYear() || 2026;
+  const year = new Date(sInfo.StartDate || gp.date).getFullYear() || SEASON_YEAR;
   const trackBundle = await getMultiviewerTrackMap(circuitKey, year);
   const { rows, overallBest } = buildLiveTimingRowsFromSignalR(state, gp, trackBundle);
   if (rows.length === 0) return null;

@@ -16,7 +16,7 @@ export default function TermsPage() {
           Terms of Service
         </h1>
         <p className="text-xs font-mono text-zinc-500">
-          Last Updated: 2026 • Effective Date: 2026
+          Last Updated: December 2026 • Effective for 2027 Season
         </p>
       </div>
 
@@ -52,7 +52,7 @@ export default function TermsPage() {
           </p>
           <ul className="list-disc pl-5 space-y-1.5 text-xs font-mono text-zinc-400">
             <li>Subscriptions automatically renew every month unless cancelled before the renewal date.</li>
-            <li>You can cancel your subscription at any time directly through the Refund & Cancellation page.</li>
+            <li>You can cancel your subscription at any time on the Cancellation Policy page to stop future renewals; all payments are final with no refunds.</li>
             <li>All prices are exclusive of applicable local taxes (VAT/GST/Sales tax) calculated at checkout.</li>
           </ul>
         </section>

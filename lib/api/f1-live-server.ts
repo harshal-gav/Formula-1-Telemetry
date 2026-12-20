@@ -1,5 +1,4 @@
 import {
-  GRAND_PRIX_LIST,
   GrandPrixCircuit,
   GrandPrixSessionWindow,
   GrandPrixWeekendInfo,
@@ -7,6 +6,7 @@ import {
   getGrandPrixWeekendInfo,
 } from "@/lib/grand-prix";
 import { PRO_DRIVERS, ProDriver } from "@/lib/drivers";
+import { SEASON_YEAR } from "@/lib/season";
 import { getTeamColor } from "@/lib/utils";
 import { ConstructorStanding, DriverStanding, Race, RaceResult, QualifyingResult } from "./types";
 
@@ -15,33 +15,61 @@ const JOLPICA_BASE = "https://api.jolpi.ca/ergast/f1";
 
 interface FreeCacheEntry<T> {
   data: T;
+  fetchedAt: number;
   expiresAt: number;
+  staleUntil: number;
 }
 
 const globalForFreeCache = globalThis as unknown as {
   __f1FreeCache?: Map<string, FreeCacheEntry<unknown>>;
   __f1FreeInFlight?: Map<string, Promise<unknown>>;
+  __f1FreeQueues?: Record<string, { queue: Promise<void>; lastAt: number }>;
 };
 
 const cacheStore =
   globalForFreeCache.__f1FreeCache ?? (globalForFreeCache.__f1FreeCache = new Map());
 const inFlightStore =
   globalForFreeCache.__f1FreeInFlight ?? (globalForFreeCache.__f1FreeInFlight = new Map());
+const laneQueues =
+  globalForFreeCache.__f1FreeQueues ?? (globalForFreeCache.__f1FreeQueues = {});
 
-function getCachedValue<T>(key: string): T | null {
+function pauseMs(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function scheduleLaneSlot<T>(lane: "openf1" | "jolpica", minGapMs: number, fn: () => Promise<T>): Promise<T> {
+  const state = laneQueues[lane] || (laneQueues[lane] = { queue: Promise.resolve(), lastAt: 0 });
+  const prev = state.queue;
+  let release!: () => void;
+  state.queue = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+
+  await prev;
+  const wait = Math.max(0, minGapMs - (Date.now() - state.lastAt));
+  if (wait > 0) await pauseMs(wait);
+  state.lastAt = Date.now();
+  release();
+  return fn();
+}
+
+function getCachedEntry<T>(key: string): FreeCacheEntry<T> | null {
   const entry = cacheStore.get(key);
   if (!entry) return null;
-  if (Date.now() > entry.expiresAt) {
+  if (Date.now() > entry.staleUntil) {
     cacheStore.delete(key);
     return null;
   }
-  return entry.data as T;
+  return entry as FreeCacheEntry<T>;
 }
 
 function setCachedValue<T>(key: string, data: T, ttlSeconds: number) {
+  const now = Date.now();
   cacheStore.set(key, {
     data,
-    expiresAt: Date.now() + ttlSeconds * 1000,
+    fetchedAt: now,
+    expiresAt: now + ttlSeconds * 1000,
+    staleUntil: now + 12 * 3600 * 1000,
   });
 }
 
@@ -52,44 +80,74 @@ async function fetchCachedJson<T>(
   timeoutMs = 5000,
   fresh = false
 ): Promise<T> {
-  const cached = getCachedValue<T>(cacheKey);
-  if (cached !== null) return cached;
+  const existingEntry = getCachedEntry<T>(cacheKey);
+  if (existingEntry) {
+    const isFreshEnough = fresh
+      ? Date.now() - existingEntry.fetchedAt < 20_000
+      : Date.now() <= existingEntry.expiresAt;
+    if (isFreshEnough) {
+      return existingEntry.data;
+    }
+  }
 
-  const existing = inFlightStore.get(cacheKey);
+  const inflightKey = cacheKey;
+  const existing = inFlightStore.get(inflightKey);
   if (existing) return existing as Promise<T>;
 
-  const task = (async () => {
-    const res = await fetch(url, {
-      headers: {
-        Accept: "application/json",
-        "User-Agent": "Formula1Telemetry/1.0 (Next.js Application; +https://www.formula1telemetry.com)",
-      },
-      // Avoid `cache: "no-store"` in ISR Server Components (which forces dynamic SSR per request).
-      // Dynamic API routes pass `fresh = true` while public ISR pages cache upstream fetches for 1 hour.
-      ...(fresh ? { cache: "no-store" as const } : { next: { revalidate: 3600 } }),
-      signal: AbortSignal.timeout(timeoutMs),
-    });
+  const lane: "openf1" | "jolpica" = url.includes("openf1.org") ? "openf1" : "jolpica";
+  const minGapMs = lane === "openf1" ? 380 : 420;
 
-    if (!res.ok) {
-      throw new Error(`Upstream HTTP ${res.status} for ${url}`);
+  const task = (async () => {
+    let lastError: unknown;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const res = await scheduleLaneSlot(lane, minGapMs, () =>
+          fetch(url, {
+            headers: {
+              Accept: "application/json",
+              "User-Agent": "Formula1Telemetry/1.0 (Next.js Application; +https://www.formula1telemetry.com)",
+            },
+            ...(fresh
+              ? { cache: "no-store" as const }
+              : { next: { revalidate: Math.max(60, Math.min(ttlSeconds, 300)) } }),
+            signal: AbortSignal.timeout(timeoutMs),
+          })
+        );
+
+        if ((res.status === 429 || res.status === 403) && attempt === 0) {
+          await pauseMs(600);
+          continue;
+        }
+
+        if (!res.ok) {
+          throw new Error(`Upstream HTTP ${res.status} for ${url}`);
+        }
+
+        const json = (await res.json()) as T;
+        setCachedValue(cacheKey, json, ttlSeconds);
+        return json;
+      } catch (err) {
+        lastError = err;
+      }
     }
 
-    const json = (await res.json()) as T;
-    setCachedValue(cacheKey, json, ttlSeconds);
-    return json;
+    if (existingEntry) {
+      return existingEntry.data;
+    }
+    throw lastError;
   })();
 
-  inFlightStore.set(cacheKey, task);
+  inFlightStore.set(inflightKey, task);
   try {
     return await task;
   } finally {
-    inFlightStore.delete(cacheKey);
+    inFlightStore.delete(inflightKey);
   }
 }
 
 export async function fetchJolpicaLive<T>(
   endpoint: string,
-  ttlSeconds = 300,
+  ttlSeconds = 120,
   fresh = false
 ): Promise<T> {
   const normalized = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
@@ -104,7 +162,7 @@ export async function fetchJolpicaLive<T>(
 
 export async function fetchOpenF1Live<T>(
   endpoint: string,
-  ttlSeconds = 120,
+  ttlSeconds = 90,
   fresh = false
 ): Promise<T> {
   const normalized = endpoint.startsWith("/") ? endpoint : `/${endpoint}`;
@@ -119,6 +177,7 @@ export async function fetchOpenF1Live<T>(
 
 interface OpenF1SessionRaw {
   session_key: number;
+  meeting_key?: number;
   session_name: string;
   session_type: string;
   date_start: string;
@@ -127,15 +186,19 @@ interface OpenF1SessionRaw {
   circuit_short_name?: string;
   country_name?: string;
   year: number;
+  is_cancelled?: boolean;
 }
 
 const CIRCUIT_LOCATION_ALIASES: Record<string, string[]> = {
+  sakhir: ["sakhir", "bahrain"],
+  jeddah: ["jeddah", "saudi arabia"],
   albert_park: ["melbourne", "albert park", "australia"],
   shanghai: ["shanghai", "china"],
   suzuka: ["suzuka", "japan"],
   miami: ["miami", "miami gardens"],
   villeneuve: ["montreal", "montréal", "canada"],
   monaco: ["monaco", "monte carlo"],
+  portimao: ["portimao", "portimão", "algarve", "portugal"],
   catalunya: ["barcelona", "catalunya"],
   red_bull_ring: ["spielberg", "austria"],
   silverstone: ["silverstone"],
@@ -145,6 +208,7 @@ const CIRCUIT_LOCATION_ALIASES: Record<string, string[]> = {
   monza: ["monza"],
   madring: ["madrid", "madring"],
   baku: ["baku"],
+  istanbul: ["istanbul", "turkey", "türkiye"],
   sepang: ["sepang", "kuala lumpur"],
   marina_bay: ["singapore", "marina bay"],
   americas: ["austin", "americas"],
@@ -169,10 +233,11 @@ function resolveGpIdForOpenF1Session(s: OpenF1SessionRaw): string | null {
 }
 
 /**
- * Fetches 2026 OpenF1 sessions and maps each session to its Grand Prix ID and locality keys.
+ * Fetches OpenF1 sessions for a given season (defaults to SEASON_YEAR) and maps each GP meeting
+ * to its Grand Prix ID and locality keys, filtering out non-GP pre-season test days.
  */
 export async function getOpenF1SessionsByGP(
-  year = 2026,
+  year = SEASON_YEAR,
   fresh = false
 ): Promise<Map<string, GrandPrixSessionWindow[]>> {
   const map = new Map<string, GrandPrixSessionWindow[]>();
@@ -180,26 +245,45 @@ export async function getOpenF1SessionsByGP(
     const sessions = await fetchOpenF1Live<OpenF1SessionRaw[]>(`/sessions?year=${year}`, 90, fresh);
     if (!Array.isArray(sessions)) return map;
 
+    // Group by meeting_key so pre-season test meetings (Day 1..4 without Race/Qualifying) are excluded
+    const byMeeting = new Map<number, OpenF1SessionRaw[]>();
     for (const s of sessions) {
-      if (!s.date_start || !s.date_end) continue;
-      const win: GrandPrixSessionWindow = {
-        sessionKey: s.session_key,
-        name: s.session_name,
-        type: s.session_type,
-        dateStart: s.date_start,
-        dateEnd: s.date_end,
-      };
+      if (s.is_cancelled || !s.date_start || !s.date_end) continue;
+      const mk = s.meeting_key ?? s.session_key;
+      const arr = byMeeting.get(mk) || [];
+      arr.push(s);
+      byMeeting.set(mk, arr);
+    }
 
-      const keys = new Set<string>();
-      const mappedGpId = resolveGpIdForOpenF1Session(s);
-      if (mappedGpId) keys.add(mappedGpId);
-      if (s.location) keys.add(s.location.toLowerCase());
-      if (s.circuit_short_name) keys.add(s.circuit_short_name.toLowerCase());
+    for (const meetingSessions of byMeeting.values()) {
+      const hasCompetitiveSession = meetingSessions.some((s) =>
+        /^(race|qualifying|sprint|practice 1)$/i.test(s.session_name.trim())
+      );
+      if (!hasCompetitiveSession) continue;
 
-      for (const k of keys) {
-        const list = map.get(k) || [];
-        list.push(win);
-        map.set(k, list);
+      const rep = meetingSessions.find((s) => /^race$/i.test(s.session_name.trim())) || meetingSessions[0];
+      const mappedGpId = resolveGpIdForOpenF1Session(rep);
+
+      for (const s of meetingSessions) {
+        if (/^day\s+\d+$/i.test(s.session_name.trim())) continue;
+        const win: GrandPrixSessionWindow = {
+          sessionKey: s.session_key,
+          name: s.session_name,
+          type: s.session_type,
+          dateStart: s.date_start,
+          dateEnd: s.date_end,
+        };
+
+        const keys = new Set<string>();
+        if (mappedGpId) keys.add(mappedGpId);
+        if (s.location) keys.add(s.location.toLowerCase());
+        if (s.circuit_short_name) keys.add(s.circuit_short_name.toLowerCase());
+
+        for (const k of keys) {
+          const list = map.get(k) || [];
+          list.push(win);
+          map.set(k, list);
+        }
       }
     }
   } catch {
@@ -221,18 +305,18 @@ export interface LiveStandingsSnapshot {
   source: "jolpica" | "fallback";
 }
 
-export const FALLBACK_CONSTRUCTORS_2026 = [
-  { position: "1", id: "mercedes", name: "Mercedes", points: "709", wins: "13", color: "#27F4D2" },
-  { position: "2", id: "ferrari", name: "Ferrari", points: "531", wins: "2", color: "#E80020" },
-  { position: "3", id: "red_bull", name: "Red Bull Racing", points: "456", wins: "4", color: "#3671C6" },
-  { position: "4", id: "mclaren", name: "McLaren", points: "456", wins: "3", color: "#FF8000" },
-  { position: "5", id: "rb", name: "RB F1 Team", points: "116", wins: "0", color: "#6692FF" },
-  { position: "6", id: "alpine", name: "Alpine", points: "87", wins: "0", color: "#FF87BC" },
-  { position: "7", id: "haas", name: "Haas F1 Team", points: "31", wins: "0", color: "#B6BABD" },
-  { position: "8", id: "audi", name: "Audi", points: "29", wins: "0", color: "#52E252" },
-  { position: "9", id: "williams", name: "Williams", points: "16", wins: "0", color: "#64C4FF" },
-  { position: "10", id: "aston_martin", name: "Aston Martin", points: "7", wins: "0", color: "#229971" },
-  { position: "11", id: "cadillac", name: "Cadillac F1 Team", points: "0", wins: "0", color: "#C8102E" },
+export const FALLBACK_CONSTRUCTORS_2027 = [
+  { position: "1", id: "mercedes", name: "Mercedes", points: "0", wins: "0", color: "#27F4D2" },
+  { position: "2", id: "ferrari", name: "Ferrari", points: "0", wins: "0", color: "#E80020" },
+  { position: "3", id: "red_bull", name: "Red Bull Racing", points: "0", wins: "0", color: "#3671C6" },
+  { position: "4", id: "mclaren", name: "McLaren", points: "0", wins: "0", color: "#FF8000" },
+  { position: "5", id: "rb", name: "RB F1 Team", points: "0", wins: "0", color: "#6692FF" },
+  { position: "6", id: "alpine", name: "Alpine", points: "0", wins: "0", color: "#FF87BC" },
+  { position: "7", id: "haas", name: "Haas F1 Team", points: "0", wins: "0", color: "#B6BABD" },
+  { position: "8", id: "audi", name: "Audi", points: "0", wins: "0", color: "#F50537" },
+  { position: "9", id: "williams", name: "Williams", points: "0", wins: "0", color: "#64C4FF" },
+  { position: "10", id: "aston_martin", name: "Aston Martin", points: "0", wins: "0", color: "#229971" },
+  { position: "11", id: "cadillac", name: "Cadillac F1 Team", points: "0", wins: "0", color: "#D4AF37" },
 ];
 
 export function matchDriverProfile(code?: string, familyName?: string, driverId?: string): ProDriver | undefined {
@@ -258,17 +342,27 @@ export function matchDriverProfile(code?: string, familyName?: string, driverId?
   });
 }
 
-export async function getLiveStandingsSnapshot(): Promise<LiveStandingsSnapshot> {
+export async function getLiveStandingsSnapshot(
+  options?: { fresh?: boolean }
+): Promise<LiveStandingsSnapshot> {
+  const fresh = options?.fresh ?? false;
   try {
     const [dData, cData] = await Promise.all([
-      fetchJolpicaLive<any>("/current/driverStandings.json", 300),
-      fetchJolpicaLive<any>("/current/constructorStandings.json", 300),
+      fetchJolpicaLive<any>(`/${SEASON_YEAR}/driverStandings.json`, 60, fresh),
+      fetchJolpicaLive<any>(`/${SEASON_YEAR}/constructorStandings.json`, 60, fresh),
     ]);
 
+    const dSeason = Number(dData?.MRData?.StandingsTable?.season || SEASON_YEAR);
+    const cSeason = Number(cData?.MRData?.StandingsTable?.season || SEASON_YEAR);
+
     const rawDrivers: DriverStanding[] =
-      dData?.MRData?.StandingsTable?.StandingsLists?.[0]?.DriverStandings || [];
+      dSeason === SEASON_YEAR
+        ? dData?.MRData?.StandingsTable?.StandingsLists?.[0]?.DriverStandings || []
+        : [];
     const rawConstructors: ConstructorStanding[] =
-      cData?.MRData?.StandingsTable?.StandingsLists?.[0]?.ConstructorStandings || [];
+      cSeason === SEASON_YEAR
+        ? cData?.MRData?.StandingsTable?.StandingsLists?.[0]?.ConstructorStandings || []
+        : [];
 
     const drivers: ProDriver[] =
       rawDrivers.length > 0
@@ -308,7 +402,7 @@ export async function getLiveStandingsSnapshot(): Promise<LiveStandingsSnapshot>
             wins: c.wins,
             color: getTeamColor(c.Constructor.constructorId),
           }))
-        : FALLBACK_CONSTRUCTORS_2026;
+        : FALLBACK_CONSTRUCTORS_2027;
 
     return {
       drivers,
@@ -318,7 +412,7 @@ export async function getLiveStandingsSnapshot(): Promise<LiveStandingsSnapshot>
   } catch {
     return {
       drivers: PRO_DRIVERS,
-      constructors: FALLBACK_CONSTRUCTORS_2026,
+      constructors: FALLBACK_CONSTRUCTORS_2027,
       source: "fallback",
     };
   }
@@ -332,28 +426,49 @@ export async function getSeasonRacesEnriched(
   liveGP: GrandPrixCircuit | null;
   latestCompletedGP: GrandPrixCircuit | null;
   nextUpcomingGP: GrandPrixCircuit | null;
+  scheduleRaces: Race[];
+  sessionsByGP: Map<string, GrandPrixSessionWindow[]>;
 }> {
   const fresh = options?.fresh ?? false;
-  const [scheduleRes, lastResultRes, sessionsByGP] = await Promise.all([
-    fetchJolpicaLive<any>("/current.json", 600, fresh).catch(() => null),
-    fetchJolpicaLive<any>("/current/last/results.json", 180, fresh).catch(() => null),
-    getOpenF1SessionsByGP(2026, fresh),
+  const [scheduleRes, allResultsRes, lastResultRes, sessionsByGP] = await Promise.all([
+    fetchJolpicaLive<any>(`/${SEASON_YEAR}.json`, 300, fresh).catch(() => null),
+    fetchJolpicaLive<any>(`/${SEASON_YEAR}/results.json?limit=1000`, 60, fresh).catch(() => null),
+    fetchJolpicaLive<any>(`/${SEASON_YEAR}/last/results.json`, 60, fresh).catch(() => null),
+    getOpenF1SessionsByGP(SEASON_YEAR, fresh),
   ]);
 
-  const scheduleRaces: Race[] = scheduleRes?.MRData?.RaceTable?.Races || [];
-  const lastRaceWithResults: Race | undefined = lastResultRes?.MRData?.RaceTable?.Races?.[0];
+  const scheduleRaces: Race[] =
+    Number(scheduleRes?.MRData?.RaceTable?.season || SEASON_YEAR) === SEASON_YEAR
+      ? scheduleRes?.MRData?.RaceTable?.Races || []
+      : [];
+  const allSeasonResults: Race[] =
+    Number(allResultsRes?.MRData?.RaceTable?.season || SEASON_YEAR) === SEASON_YEAR
+      ? allResultsRes?.MRData?.RaceTable?.Races || []
+      : [];
+  const lastRaceWithResults: Race | undefined =
+    Number(lastResultRes?.MRData?.RaceTable?.season || SEASON_YEAR) === SEASON_YEAR
+      ? lastResultRes?.MRData?.RaceTable?.Races?.[0]
+      : undefined;
 
-  // Merge latest Race Results into matching round so completed results reflect immediately
-  const mergedLiveRaces = scheduleRaces.map((r) =>
-    lastRaceWithResults && lastRaceWithResults.round?.toString() === r.round?.toString()
-      ? { ...r, Results: lastRaceWithResults.Results }
-      : r
-  );
-  if (
-    lastRaceWithResults &&
-    !mergedLiveRaces.some((r) => r.round?.toString() === lastRaceWithResults.round?.toString())
-  ) {
-    mergedLiveRaces.push(lastRaceWithResults);
+  const resultsByRound = new Map<string, Race>();
+  for (const r of allSeasonResults) {
+    if (r?.round && Array.isArray(r.Results) && r.Results.length > 0) {
+      resultsByRound.set(r.round.toString(), r);
+    }
+  }
+  if (lastRaceWithResults?.round && Array.isArray(lastRaceWithResults.Results) && lastRaceWithResults.Results.length > 0) {
+    resultsByRound.set(lastRaceWithResults.round.toString(), lastRaceWithResults);
+  }
+
+  // Merge all completed Race Results into matching rounds so earlier winners never disappear
+  const mergedLiveRaces: Race[] = scheduleRaces.map((r) => {
+    const resMatch = r.round ? resultsByRound.get(r.round.toString()) : undefined;
+    return resMatch ? { ...r, Results: resMatch.Results } : r;
+  });
+  for (const [roundKey, resRace] of resultsByRound.entries()) {
+    if (!mergedLiveRaces.some((r) => r.round?.toString() === roundKey)) {
+      mergedLiveRaces.push(resRace);
+    }
   }
 
   const all = getDynamicGrandPrixList(mergedLiveRaces, now, sessionsByGP).filter(
@@ -370,6 +485,8 @@ export async function getSeasonRacesEnriched(
     liveGP,
     latestCompletedGP,
     nextUpcomingGP,
+    scheduleRaces,
+    sessionsByGP,
   };
 }
 
@@ -395,7 +512,8 @@ function buildFallbackSessions(
   jolpicaRace?: any
 ): GrandPrixSessionWindow[] {
   const raceStart = `${gp.date}T${gp.time || jolpicaRace?.time || "14:00:00Z"}`;
-  const raceEnd = new Date(new Date(raceStart).getTime() + 2 * 60 * 60 * 1000).toISOString();
+  const raceStartMs = new Date(raceStart).getTime();
+  const raceEnd = new Date(raceStartMs + 2 * 60 * 60 * 1000).toISOString();
 
   const out: GrandPrixSessionWindow[] = [];
   if (jolpicaRace?.FirstPractice?.date) {
@@ -443,6 +561,68 @@ function buildFallbackSessions(
       dateEnd: new Date(new Date(start).getTime() + 60 * 60 * 1000).toISOString(),
     });
   }
+
+  // If Jolpica did not provide session windows yet, derive the standard 5-session weekend structure
+  if (out.length === 0 && !Number.isNaN(raceStartMs)) {
+    const H = 60 * 60 * 1000;
+    const fp1Start = raceStartMs - 51.5 * H;
+    out.push({
+      name: "Practice 1",
+      type: "Practice",
+      dateStart: new Date(fp1Start).toISOString(),
+      dateEnd: new Date(fp1Start + H).toISOString(),
+    });
+    if (gp.sprintWeekend) {
+      const sqStart = raceStartMs - 47.5 * H;
+      const spStart = raceStartMs - 27 * H;
+      const qStart = raceStartMs - 23 * H;
+      out.push(
+        {
+          name: "Sprint Qualifying",
+          type: "Qualifying",
+          dateStart: new Date(sqStart).toISOString(),
+          dateEnd: new Date(sqStart + 44 * 60 * 1000).toISOString(),
+        },
+        {
+          name: "Sprint",
+          type: "Race",
+          dateStart: new Date(spStart).toISOString(),
+          dateEnd: new Date(spStart + H).toISOString(),
+        },
+        {
+          name: "Qualifying",
+          type: "Qualifying",
+          dateStart: new Date(qStart).toISOString(),
+          dateEnd: new Date(qStart + H).toISOString(),
+        }
+      );
+    } else {
+      const fp2Start = raceStartMs - 48 * H;
+      const fp3Start = raceStartMs - 27.5 * H;
+      const qStart = raceStartMs - 24 * H;
+      out.push(
+        {
+          name: "Practice 2",
+          type: "Practice",
+          dateStart: new Date(fp2Start).toISOString(),
+          dateEnd: new Date(fp2Start + H).toISOString(),
+        },
+        {
+          name: "Practice 3",
+          type: "Practice",
+          dateStart: new Date(fp3Start).toISOString(),
+          dateEnd: new Date(fp3Start + H).toISOString(),
+        },
+        {
+          name: "Qualifying",
+          type: "Qualifying",
+          dateStart: new Date(qStart).toISOString(),
+          dateEnd: new Date(qStart + H).toISOString(),
+        }
+      );
+    }
+  }
+
   out.push({
     name: "Race",
     type: "Race",
@@ -455,23 +635,51 @@ function buildFallbackSessions(
 export async function getRoundLiveDetails(
   gp: GrandPrixCircuit,
   now: Date = new Date(),
-  options?: { fresh?: boolean }
+  options?: {
+    fresh?: boolean;
+    preloadedScheduleRaces?: Race[];
+    preloadedSessionsByGP?: Map<string, GrandPrixSessionWindow[]>;
+  }
 ): Promise<RoundLiveDetails> {
   const fresh = options?.fresh ?? false;
-  const [raceResData, qualiResData, scheduleData, sessionsByGP] = await Promise.all([
-    fetchJolpicaLive<any>(`/current/${gp.round}/results.json`, 180, fresh).catch(() => null),
-    fetchJolpicaLive<any>(`/current/${gp.round}/qualifying.json`, 180, fresh).catch(() => null),
-    fetchJolpicaLive<any>("/current.json", 600, fresh).catch(() => null),
-    getOpenF1SessionsByGP(2026, fresh),
+  const seasonYear = new Date(`${gp.date}T12:00:00Z`).getFullYear() || SEASON_YEAR;
+  const gpCenterMs = new Date(`${gp.date}T12:00:00Z`).getTime();
+  const weekendWindowReached =
+    !Number.isNaN(gpCenterMs) && now.getTime() >= gpCenterMs - 3.5 * 24 * 60 * 60 * 1000;
+
+  const [raceResData, qualiResData, scheduleData, fetchedSessionsByGP] = await Promise.all([
+    weekendWindowReached
+      ? fetchJolpicaLive<any>(`/${seasonYear}/${gp.round}/results.json`, 60, fresh).catch(() => null)
+      : Promise.resolve(null),
+    weekendWindowReached
+      ? fetchJolpicaLive<any>(`/${seasonYear}/${gp.round}/qualifying.json`, 60, fresh).catch(() => null)
+      : Promise.resolve(null),
+    options?.preloadedScheduleRaces
+      ? Promise.resolve(null)
+      : fetchJolpicaLive<any>(`/${seasonYear}.json`, 300, fresh).catch(() => null),
+    options?.preloadedSessionsByGP
+      ? Promise.resolve(options.preloadedSessionsByGP)
+      : getOpenF1SessionsByGP(seasonYear, fresh),
   ]);
 
-  const scheduleRaces: any[] = scheduleData?.MRData?.RaceTable?.Races || [];
-  const jolpicaMatch = scheduleRaces.find((r) => r.round?.toString() === gp.round.toString());
+  const scheduleRaces: any[] =
+    options?.preloadedScheduleRaces || scheduleData?.MRData?.RaceTable?.Races || [];
+  const sessionsByGP = fetchedSessionsByGP;
+  const jolpicaMatch = scheduleRaces.find(
+    (r) =>
+      r.round?.toString() === gp.round.toString() &&
+      (!r.season || Number(r.season) === seasonYear)
+  );
 
-  const openf1Sessions =
+  const rawOpenF1Sessions =
     sessionsByGP.get(gp.id.toLowerCase()) ||
     sessionsByGP.get((gp.locality || gp.country).toLowerCase()) ||
     [];
+
+  const openf1Sessions = rawOpenF1Sessions.filter((s) => {
+    const ms = new Date(s.dateStart).getTime();
+    return Math.abs(ms - gpCenterMs) <= 6 * 24 * 60 * 60 * 1000;
+  });
 
   const rawWindows =
     openf1Sessions.length > 0 ? openf1Sessions : buildFallbackSessions(gp, jolpicaMatch);
@@ -494,9 +702,13 @@ export async function getRoundLiveDetails(
     });
 
   const raceResults: RaceResult[] =
-    raceResData?.MRData?.RaceTable?.Races?.[0]?.Results || [];
+    Number(raceResData?.MRData?.RaceTable?.season || seasonYear) === seasonYear
+      ? raceResData?.MRData?.RaceTable?.Races?.[0]?.Results || []
+      : [];
   const qualifyingResults: QualifyingResult[] =
-    qualiResData?.MRData?.RaceTable?.Races?.[0]?.QualifyingResults || [];
+    Number(qualiResData?.MRData?.RaceTable?.season || seasonYear) === seasonYear
+      ? qualiResData?.MRData?.RaceTable?.Races?.[0]?.QualifyingResults || []
+      : [];
 
   let effectiveResult = gp.result;
   if (raceResults.length > 0) {
@@ -520,10 +732,17 @@ export async function getRoundLiveDetails(
     };
   }
 
-  const effectiveTime = gp.time || jolpicaMatch?.time;
+  const raceWin = rawWindows.find((s) => s.name.toLowerCase() === "race");
+  const effectiveDate =
+    jolpicaMatch?.date ||
+    (raceWin?.dateStart ? raceWin.dateStart.slice(0, 10) : gp.date);
+  const effectiveTime =
+    jolpicaMatch?.time ||
+    (raceWin?.dateStart && raceWin.dateStart.length >= 19 ? `${raceWin.dateStart.slice(11, 19)}Z` : gp.time);
+
   const weekendInfo = getGrandPrixWeekendInfo(
     {
-      date: gp.date,
+      date: effectiveDate,
       time: effectiveTime,
       result: effectiveResult,
       status: gp.status,
@@ -537,6 +756,7 @@ export async function getRoundLiveDetails(
   return {
     gp: {
       ...gp,
+      date: effectiveDate,
       time: effectiveTime,
       status: weekendInfo.status,
       weekendInfo,

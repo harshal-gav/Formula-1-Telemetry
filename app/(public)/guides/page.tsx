@@ -10,9 +10,9 @@ export const revalidate = 86400;
 const CANONICAL_URL = "https://www.formula1telemetry.com/guides";
 
 export const metadata: Metadata = {
-  title: "Formula 1 Engineering & Telemetry Guides | F1 Telemetry",
+  title: "Formula 1 Engineering & 2027 Telemetry Guides",
   description:
-    "Master Formula 1 race engineering. Detailed technical guides on reading telemetry traces, tyre degradation modeling, DRS dynamics, and pit strategies.",
+    "Master Formula 1 race engineering. Detailed technical guides on reading telemetry traces, tyre degradation modeling, 2027 X-Mode active aero, and pit strategies.",
   alternates: {
     canonical: CANONICAL_URL,
   },
@@ -30,7 +30,7 @@ const ICON_BY_CATEGORY: Record<string, typeof Activity> = {
   "Race Strategy": Timer,
   "Aerodynamics": Zap,
   "Tyre Dynamics": Layers,
-  "2026 Regulations": Cpu,
+  "2027 Regulations": Cpu,
   "Timing Loops": Compass,
   "Race Engineering": Tv,
   "Vehicle Dynamics": Gauge,

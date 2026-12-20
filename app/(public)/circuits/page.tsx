@@ -7,22 +7,21 @@ import { QuickAnswer } from "@/components/ui/quick-answer";
 import { FAQAccordion } from "@/components/ui/faq-accordion";
 import { ProMarketingCard } from "@/components/pro/pro-marketing-card";
 import { GRAND_PRIX_LIST } from "@/lib/grand-prix";
+import { SEASON_TOTAL_ROUNDS, SEASON_YEAR } from "@/lib/season";
 
 export const revalidate = 86400; // Static revalidation daily
 
 const CANONICAL_URL = "https://www.formula1telemetry.com/circuits";
 
 export const metadata: Metadata = {
-  title: "2026 F1 Circuits & Track Telemetry Benchmarks | F1 Telemetry",
-  description:
-    "Explore all 23 Formula 1 Grand Prix circuits. Track lengths, turn counts, DRS zones, speed trap benchmarks, lap records, and aerodynamic demands.",
+  title: `${SEASON_YEAR} F1 Circuits & Track Telemetry`,
+  description: `Explore all ${SEASON_TOTAL_ROUNDS} ${SEASON_YEAR} Formula 1 Grand Prix circuits including Portimão and Istanbul Park. Track lengths, turn counts, active aero corridors, speed traps, and lap records.`,
   alternates: {
     canonical: CANONICAL_URL,
   },
   openGraph: {
-    title: "2026 F1 Circuits & Track Telemetry Benchmarks | F1 Telemetry",
-    description:
-      "Comprehensive telemetry specs, speed traps, and lap records across all 23 World Championship circuits.",
+    title: `${SEASON_YEAR} F1 Circuits & Track Telemetry Benchmarks | F1 Telemetry`,
+    description: `Comprehensive telemetry specs, speed traps, and lap records across all ${SEASON_TOTAL_ROUNDS} World Championship circuits.`,
     url: CANONICAL_URL,
     type: "website",
   },
@@ -30,24 +29,23 @@ export const metadata: Metadata = {
 
 const CIRCUITS_FAQS = [
   {
-    question: "What is the longest circuit on the 2026 F1 calendar?",
-    answer:
-      "Circuit de Spa-Francorchamps in Belgium (Round 10) is the longest track on the 2026 calendar, measuring 7,004 meters with 19 turns and extreme elevation changes through Eau Rouge and Raidillon.",
+    question: `What is the longest circuit on the ${SEASON_YEAR} F1 calendar?`,
+    answer: `Circuit de Spa-Francorchamps in Belgium (Round 12) is the longest track on the ${SEASON_YEAR} calendar, measuring 7,004 meters with 19 turns and extreme elevation changes through Eau Rouge and Raidillon.`,
   },
   {
-    question: "What is the shortest track on the 2026 F1 calendar?",
+    question: `What is the shortest track on the ${SEASON_YEAR} F1 calendar?`,
     answer:
-      "Circuit de Monaco (Round 6) is the shortest circuit at 3,337 meters, featuring 19 low-speed corners, zero straights over 600m, and the lowest top speed trap of the season at 292.5 km/h.",
+      "Circuit de Monaco (Round 8) is the shortest circuit at 3,337 meters, featuring 19 low-speed corners, zero straights over 600m, and the lowest top speed trap of the season at 292.5 km/h.",
   },
   {
     question: "Which F1 circuit has the highest top speed trap?",
     answer:
-      "Autodromo Nazionale Monza (Round 13) holds the record for highest terminal velocity on the calendar, with cars reaching 354.2 km/h into the Turn 1 chicane.",
+      "Autodromo Nazionale Monza (Round 14) and Autódromo Hermanos Rodríguez (Round 20) lead terminal velocity benchmarks, with low-drag active aero runs exceeding 354 km/h.",
   },
   {
-    question: "How do DRS zones impact circuit telemetry?",
+    question: "How do active aero X-Mode corridors impact circuit telemetry?",
     answer:
-      "Opening the Drag Reduction System (DRS) rear wing flap reduces aerodynamic drag by approximately 20-25%, yielding an instant acceleration boost of 14 km/h to 22 km/h on straights.",
+      "Switching front and rear active aerodynamic elements to low-drag X-Mode on straightline corridors slashes aerodynamic drag across all 22 cars, yielding major acceleration gains alongside 350kW Overtake Mode electrical deployment.",
   },
 ];
 
@@ -109,25 +107,27 @@ export default function CircuitsDirectoryPage() {
         <header className="space-y-3">
           <div className="flex items-center gap-2">
             <Badge variant="racing" className="text-xs">CIRCUIT ARCHITECTURE</Badge>
-            <span className="text-xs font-mono text-zinc-500">23 CHAMPIONSHIP VENUES</span>
+            <span className="text-xs font-mono text-zinc-500">
+              {SEASON_TOTAL_ROUNDS} CHAMPIONSHIP VENUES
+            </span>
           </div>
           <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight uppercase flex items-center gap-3">
             <MapPin className="w-8 h-8 sm:w-10 h-10 text-racing-red" />
-            <span>Formula 1 Circuits &amp; Track Telemetry</span>
+            <span>{SEASON_YEAR} Formula 1 Circuits &amp; Track Telemetry</span>
           </h1>
 
           <QuickAnswer
-            question="What are the 2026 Formula 1 circuits?"
-            answer="The 2026 championship is hosted across 23 world-renowned racing tracks, ranging from high-speed power temples like Monza (354.2 km/h) and Silverstone to technical street circuits like Monaco and Singapore. Each circuit profile includes official lap records, corner counts, DRS corridors, and tyre degradation ratings."
+            question={`What are the ${SEASON_YEAR} Formula 1 circuits?`}
+            answer={`The ${SEASON_YEAR} championship spans ${SEASON_TOTAL_ROUNDS} racing circuits, opening in Bahrain and Saudi Arabia, featuring returning venues Portimão (Round 9) and Istanbul Park (Round 17), alongside high-speed power temples like Monza (354.2 km/h) and street circuits like Monaco, Madring, and Las Vegas.`}
           />
 
           <p className="text-xs sm:text-sm text-zinc-400 max-w-2xl">
-            Technical telemetry profiles, circuit geometries, heavy braking zones, and official all-time lap records across all 23 Grand Prix tracks.
+            Technical telemetry profiles, circuit geometries, heavy braking zones, and official all-time lap records across all {SEASON_TOTAL_ROUNDS} Grand Prix tracks.
           </p>
         </header>
 
-        {/* 23 Circuits Grid */}
-        <section aria-label="23 Formula 1 Circuits" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {/* 24 Circuits Grid */}
+        <section aria-label={`${SEASON_YEAR} Formula 1 Circuits`} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {circuits.filter((c) => c.round > 0).map((c) => (
             <article key={c.id}>
               <Link href={`/circuits/${c.id}`} prefetch={false}>
@@ -190,7 +190,7 @@ export default function CircuitsDirectoryPage() {
         {/* Pro Marketing Card */}
         <ProMarketingCard
           title="Analyze High-Frequency Circuit Telemetry Traces"
-          subtitle="Pro subscribers can inspect speed traps, braking deceleration points, and full throttle sectors for all 23 circuits for $9.99/mo."
+          subtitle={`Pro subscribers can inspect speed traps, braking deceleration points, and full throttle sectors for all ${SEASON_TOTAL_ROUNDS} circuits for $9.99/mo.`}
           contextTag="CIRCUIT TELEMETRY BENCHMARKS"
         />
 

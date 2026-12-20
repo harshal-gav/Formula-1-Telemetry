@@ -1,20 +1,26 @@
 import { NextResponse } from "next/server";
 import { getLiveStandingsSnapshot, getSeasonRacesEnriched } from "@/lib/api/f1-live-server";
+import { SEASON_YEAR } from "@/lib/season";
 
-export const revalidate = 300; // Cache for 5 minutes
+export const revalidate = 60; // Refresh every 60 seconds
 
 export async function GET() {
   const [standings, season] = await Promise.all([
-    getLiveStandingsSnapshot(),
-    getSeasonRacesEnriched(new Date()),
+    getLiveStandingsSnapshot({ fresh: true }),
+    getSeasonRacesEnriched(new Date(), { fresh: true }),
   ]);
 
   const payload = {
     title: "Formula 1 Telemetry Public Results & Standings Feed",
-    description: "Official 2026 World Championship race results, circuit telemetry benchmarks, and standings.",
+    description: `Official ${SEASON_YEAR} World Championship race results, circuit telemetry benchmarks, and standings.`,
     link: "https://www.formula1telemetry.com",
     lastUpdated: new Date().toISOString(),
-    season: 2026,
+    season: SEASON_YEAR,
+    membership: {
+      freeTier: "Calendar, Standings, Drivers, Teams, Circuits & Head-to-Head Comparisons ($0)",
+      proTier: `${SEASON_YEAR} Pro Analytics Pass — 6 Pitwall Tools ($9.99/mo, cancel anytime, zero lock-in)`,
+      pricingUrl: "https://www.formula1telemetry.com/pricing",
+    },
     standingsSource: standings.source,
     standings: {
       drivers: standings.drivers.map((d) => ({
@@ -22,7 +28,9 @@ export async function GET() {
         name: d.name,
         code: d.code,
         number: d.number,
+        constructorId: d.constructorId,
         constructor: d.constructorName,
+        teamColor: d.teamColor,
         points: d.seasonPoints,
         wins: d.wins,
         paceOffsetKmH: d.speedOffset,
@@ -37,6 +45,7 @@ export async function GET() {
       country: gp.country,
       date: gp.date,
       time: gp.time || "14:00:00Z",
+      sprintWeekend: Boolean(gp.sprintWeekend),
       status: gp.status,
       weekendStage: gp.weekendInfo?.stage || gp.status,
       weekendLabel: gp.weekendInfo?.label || gp.status.toUpperCase(),
@@ -59,7 +68,7 @@ export async function GET() {
     status: 200,
     headers: {
       "Content-Type": "application/json",
-      "Cache-Control": "public, s-maxage=300, stale-while-revalidate=1800",
+      "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
       "Access-Control-Allow-Origin": "*",
     },
   });

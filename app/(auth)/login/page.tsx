@@ -1,17 +1,22 @@
 "use client";
 
-import { useState, Suspense } from "react";
+import { useState, useEffect, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/hooks/use-auth";
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Activity, AlertCircle } from "lucide-react";
+import { Activity, AlertCircle, ShieldCheck, Zap } from "lucide-react";
+import { SEASON_YEAR } from "@/lib/season";
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const redirectUrl = searchParams.get("redirect") || "/dashboard";
+  const isProIntent =
+    redirectUrl.includes("checkout") ||
+    redirectUrl.includes("/pricing") ||
+    redirectUrl.startsWith("/pro");
 
   const { signInWithEmail, signInWithGoogle, user } = useAuth();
   const [email, setEmail] = useState("");
@@ -19,9 +24,11 @@ function LoginForm() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (user) {
-    router.push(redirectUrl);
-  }
+  useEffect(() => {
+    if (user) {
+      router.push(redirectUrl);
+    }
+  }, [user, redirectUrl, router]);
 
   const handleEmailLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,14 +64,34 @@ function LoginForm() {
           <Activity className="w-5 h-5 text-white" />
         </div>
         <CardTitle className="text-2xl font-black text-white tracking-tight uppercase">
-          Paddock Access
+          {isProIntent ? `Unlock ${SEASON_YEAR} Pro Access` : "Paddock Access"}
         </CardTitle>
         <CardDescription className="text-xs text-zinc-400">
-          Sign in to sync your subscription status and telemetry preferences.
+          {isProIntent
+            ? "Sign in with Google or email — you will go straight to encrypted checkout."
+            : "Sign in to sync your subscription status and telemetry preferences."}
         </CardDescription>
       </CardHeader>
 
       <CardContent className="space-y-4">
+        {isProIntent && (
+          <div className="p-3 rounded-xl border border-racing-red/40 bg-racing-red/10 space-y-1.5 text-xs">
+            <div className="flex items-center justify-between font-mono">
+              <span className="font-bold text-white flex items-center gap-1.5">
+                <Zap className="w-3.5 h-3.5 text-amber-400 fill-amber-400" />
+                {SEASON_YEAR} F1 Pro Pass
+              </span>
+              <span className="text-amber-300 font-bold">$9.99/mo</span>
+            </div>
+            <p className="text-[11px] text-zinc-300">
+              All 6 telemetry tools unlocked across all 24 Grands Prix + 10 Sprints.
+            </p>
+            <div className="flex items-center gap-1.5 text-[10px] font-mono text-emerald-400">
+              <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+              <span>Apple Pay / Google Pay / Card • Instant access • Cancel anytime</span>
+            </div>
+          </div>
+        )}
         {error && (
           <div className="p-3 rounded-lg bg-red-950/60 border border-red-800 text-xs text-red-300 flex items-center gap-2">
             <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
@@ -145,7 +172,7 @@ function LoginForm() {
 
       <CardFooter className="justify-center border-t border-zinc-800/80 pt-4 text-xs text-zinc-400">
         <span>Don't have an account? </span>
-        <Link href={`/signup?redirect=${redirectUrl}`} className="text-racing-red hover:underline ml-1 font-bold">
+        <Link href={`/signup?redirect=${encodeURIComponent(redirectUrl)}`} className="text-racing-red hover:underline ml-1 font-bold">
           Sign up
         </Link>
       </CardFooter>

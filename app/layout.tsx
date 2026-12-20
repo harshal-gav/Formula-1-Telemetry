@@ -5,6 +5,7 @@ import { Providers } from "@/components/providers";
 import { ProBanner } from "@/components/layout/pro-banner";
 import { Navbar } from "@/components/layout/navbar";
 import { Footer } from "@/components/layout/footer";
+import { StickyProCta } from "@/components/pro/sticky-pro-cta";
 import { Analytics } from "@vercel/analytics/react";
 
 const inter = Inter({
@@ -18,20 +19,22 @@ const CANONICAL_URL = "https://www.formula1telemetry.com";
 export const metadata: Metadata = {
   metadataBase: new URL(CANONICAL_URL),
   title: {
-    default: "Formula 1 Telemetry | F1 Data Analytics & Comparison",
+    default: "2027 Formula 1 Telemetry | Live Timing, Traces & F1 Strategy",
     template: "%s | Formula 1 Telemetry",
   },
   description:
-    "Compare Formula 1 car telemetry traces, speed traps, tyre degradation models, session replays, and predictive race outcomes across 23 Grand Prix.",
+    "Live 2027 Formula 1 telemetry, 60fps 22-car track maps, 350kW Overtake & X-Mode traces, tyre degradation cliffs & AI race odds across all 24 F1 rounds.",
   keywords: [
     "Formula 1 telemetry",
     "F1 telemetry",
-    "F1 live timing",
+    "2027 F1 live timing",
     "F1 telemetry comparison",
-    "2026 F1 standings",
-    "2026 F1 race calendar",
+    "2027 F1 standings",
+    "2027 F1 race calendar",
+    "F1 Pro telemetry",
     "F1 tyre degradation",
-    "F1 driver comparison",
+    "350kW Overtake Mode",
+    "F1 X-Mode active aero",
     "Formula 1 speed traces",
   ],
   authors: [{ name: "Formula 1 Telemetry Analytics Team" }],
@@ -50,24 +53,24 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_US",
     url: CANONICAL_URL,
-    title: "Formula 1 Telemetry | F1 Data Analytics & Comparison",
+    title: "2027 Formula 1 Telemetry | Live Timing, Traces & F1 Strategy Pro",
     description:
-      "High-resolution Formula 1 car telemetry traces, tyre degradation modeling, session replays, and predictive race outcomes.",
+      "Live 2027 F1 timing, 60fps 22-car GPS maps, 350kW Overtake & X-Mode traces, tyre degradation curves & AI odds across all 24 Grands Prix.",
     siteName: "Formula 1 Telemetry",
     images: [
       {
         url: `${CANONICAL_URL}/opengraph-image`,
         width: 1200,
         height: 630,
-        alt: "Formula 1 Telemetry Analytics",
+        alt: "2027 Formula 1 Telemetry Pro Pitwall Analytics",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "Formula 1 Telemetry | F1 Data Analytics & Comparison",
+    title: "2027 Formula 1 Telemetry | Live Timing, Traces & F1 Strategy Pro",
     description:
-      "High-resolution Formula 1 car telemetry traces, tyre degradation modeling, session replays, and predictive race outcomes.",
+      "Live 2027 F1 timing, 60fps GPS maps, 350kW Overtake & X-Mode traces, tyre cliffs & AI podium odds.",
     images: [`${CANONICAL_URL}/opengraph-image`],
   },
   icons: {
@@ -150,6 +153,7 @@ export default function RootLayout({
           <Navbar />
           <main className="flex-1 flex flex-col w-full max-w-full overflow-x-hidden">{children}</main>
           <Footer />
+          <StickyProCta />
         </Providers>
         <Analytics />
       </body>

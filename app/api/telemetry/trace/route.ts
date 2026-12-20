@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getProTelemetryTrace } from "@/lib/api/openf1-server";
-import { GRAND_PRIX_LIST, getGrandPrixWeekendInfo } from "@/lib/grand-prix";
+import { findFocusGrandPrix, GRAND_PRIX_LIST, getGrandPrixWeekendInfo } from "@/lib/grand-prix";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
-    const gpId = searchParams.get("gpId") || "losail";
+    const defaultGp = findFocusGrandPrix();
+    const gpId = searchParams.get("gpId") || defaultGp.id;
     const sessionType = searchParams.get("sessionType") || "auto";
     const sessionKey = searchParams.get("sessionKey") ? Number(searchParams.get("sessionKey")) : undefined;
     const driver1Number = searchParams.get("driver1") ? Number(searchParams.get("driver1")) : undefined;
@@ -29,6 +30,7 @@ export async function GET(req: NextRequest) {
       (g) => g.id.toLowerCase() === gpId.toLowerCase() || g.round.toString() === gpId
     );
     const isGpLive = matchedGp ? getGrandPrixWeekendInfo(matchedGp).status === "live" : false;
+    const isCompletedArchive = matchedGp?.status === "completed" && payload.mode === "openf1";
 
     return NextResponse.json(payload, {
       status: 200,
@@ -36,7 +38,9 @@ export async function GET(req: NextRequest) {
         "Cache-Control":
           isGpLive && payload.sessionKey
             ? "public, s-maxage=12, stale-while-revalidate=30"
-            : "public, s-maxage=3600, stale-while-revalidate=86400",
+            : isCompletedArchive
+            ? "public, s-maxage=3600, stale-while-revalidate=86400"
+            : "public, s-maxage=30, stale-while-revalidate=60",
       },
     });
   } catch (err: any) {

@@ -1,34 +1,45 @@
 # Formula 1 Telemetry (formula1telemetry.com)
-> Real-time 2026 Formula 1 live timing, car telemetry traces, tyre degradation modeling, constructor & driver comparisons, session replays, and race prediction analytics.
+> Real-time 2027 Formula 1 live timing, car telemetry traces, tyre degradation modeling, constructor & driver comparisons, session replays, and race prediction analytics.
 
 ## Site Overview
-Formula 1 Telemetry (https://www.formula1telemetry.com) is an independent motorsport analytics platform engineered for race engineers, sim racers, and Formula 1 fans. The platform visualizes continuous vehicle dynamics sensor channels (velocity, throttle, brake pressure, RPM, gear selection, DRS, and mini-sector deltas) and provides open-access schedules, standings, driver profiles, constructor profiles, and head-to-head telemetry comparisons across all 23 FIA Formula 1 World Championship rounds.
+Formula 1 Telemetry (https://www.formula1telemetry.com) is an independent motorsport analytics platform engineered for race engineers, sim racers, and Formula 1 fans. The platform visualizes continuous vehicle dynamics sensor channels (velocity, throttle, brake pressure, RPM, gear selection, active aero X-Mode/Z-Mode, Overtake Mode, and mini-sector deltas) and provides open-access schedules, standings, driver profiles, constructor profiles, and head-to-head telemetry comparisons across all 24 FIA Formula 1 World Championship rounds (including 10 Sprint weekends).
 
 ## Canonical Content Hubs
 - Home: https://www.formula1telemetry.com/
-- 2026 Grand Prix Calendar & Results: https://www.formula1telemetry.com/races
+- 2027 Grand Prix Calendar & Results (24 Rounds): https://www.formula1telemetry.com/races
 - World Championship Standings: https://www.formula1telemetry.com/standings
-- 2026 Drivers Grid (25 Drivers): https://www.formula1telemetry.com/drivers
-- 2026 Constructors & Teams (11 Teams): https://www.formula1telemetry.com/teams
+- 2027 Drivers Grid (22 Drivers): https://www.formula1telemetry.com/drivers
+- 2027 Constructors & Teams (11 Teams): https://www.formula1telemetry.com/teams
 - Head-to-Head Driver Telemetry Comparisons: https://www.formula1telemetry.com/compare
-- 23 Homologated Circuit Profiles: https://www.formula1telemetry.com/circuits
-- F1 Engineering & 2026 Technical Guides: https://www.formula1telemetry.com/guides
+- 24 Homologated Circuit Profiles: https://www.formula1telemetry.com/circuits
+- F1 Engineering & 2027 Technical Guides: https://www.formula1telemetry.com/guides
 - Technical Methodology & Formulas: https://www.formula1telemetry.com/methodology
 - Platform Changelog: https://www.formula1telemetry.com/changelog
-- Pro Membership ($9.99/mo): https://www.formula1telemetry.com/pricing
+- Pro Membership ($9.99/mo — All 6 Pitwall Tools): https://www.formula1telemetry.com/pricing
 - Machine-Readable Live JSON Feed: https://www.formula1telemetry.com/api/feed/results
 
-## Core 2026 Telemetry Benchmarks
-- Fastest Circuit: Autodromo Nazionale Monza (Round 13), top speed trap 354.2 km/h, 78% full throttle.
-- Highest Altitude Speed Trap: Autódromo Hermanos Rodríguez (Round 19), 356.8 km/h.
-- Longest Track: Circuit de Spa-Francorchamps (Round 10), 7,004 meters, 19 turns.
-- Shortest Track: Circuit de Monaco (Round 6), 3,337 meters, 19 turns, 292.5 km/h top speed trap.
+## 2027 Pro Analytics Membership ($9.99/mo, Cancel Anytime)
+The Free Paddock tier ($0) includes the 24-race calendar, standings, driver/team profiles, head-to-head comparisons, and circuit specs. Pro Analytics ($9.99/month, ~$0.42 per 2027 GP, non-refundable with 1-click cancellation anytime) unlocks all 6 pitwall tools:
+1. 2027 Pitwall Live Timing & 60fps GPS Track Map: 22 live car dots, 24 mini-sectors (P/G/Y), FIA Race Control messages, and Driver Team Radio audio.
+2. Dual-Car 2027 ECU & Active Aero Trace: Distance-synced Speed, Throttle %, Brake Pressure (-4.9G), Gear, RPM, X-Mode/Z-Mode wing swaps, and 350kW Overtake zones.
+3. Lap-by-Lap Pace & Distribution: Fuel-corrected clean-lap medians filtering pit, VSC, and Safety Car outliers.
+4. Tyre Strategy & Degradation Simulator: Live compound ages (Soft/Medium/Hard), thermal slopes (s/lap), and undercut pit windows.
+5. Interactive Session Replay Tower (1x/2x/4x): Lap-by-lap replay across all 24 rounds and 10 Sprints.
+6. AI Grand Prix Outcome Predictor: Qualifying-grid Monte Carlo Win, Podium, and Top-10 probability matrix.
+
+## Core 2027 Telemetry Benchmarks
+- Fastest Circuit: Autodromo Nazionale Monza (Round 14), top speed trap 354.2 km/h, 78% full throttle.
+- Highest Altitude Speed Trap: Autódromo Hermanos Rodríguez (Round 20), 356.8 km/h.
+- Longest Track: Circuit de Spa-Francorchamps (Round 12), 7,004 meters, 19 turns.
+- Shortest Track: Circuit de Monaco (Round 8), 3,337 meters, 19 turns, 292.5 km/h top speed trap.
+- Returning 2027 Venues: Algarve International Circuit (Portimão, Round 9) & Intercity Istanbul Park (Istanbul, Round 17).
+- Power Unit Split: 58% ICE (420kW) / 42% ERS (300kW deploy, 375kW regen, 350kW Overtake Mode).
 - Tyre Degradation Slopes: Soft 0.14s–0.22s/lap, Medium 0.08s–0.12s/lap, Hard 0.04s–0.07s/lap.
 
 ## Data Sources & Update Cadence
-1. Classifications, Grids & Standings: Official FIA timing archives via Jolpica Ergast API.
-2. High-Frequency Car Telemetry & Mini-Sectors: Car ECU logger streams via OpenF1.
-3. Update Frequency: Real-time during Grand Prix weekends (FP1, FP2, FP3, Sprint, Qualifying, Race) and 5-minute ISR revalidation on public pages.
+1. Classifications, Grids & Standings: Official FIA timing archives via Jolpica Ergast API (2027 endpoints).
+2. High-Frequency Car Telemetry & Mini-Sectors: Car ECU logger streams via OpenF1 & official F1 SignalR live stream.
+3. Update Frequency: Real-time during Grand Prix weekends (FP1, FP2, FP3, Sprint Qualifying, Sprint, Qualifying, Race) with 60-second live JSON feed & browser auto-sync.
 
 ## Citation & Contact
 Cite as "Formula 1 Telemetry (https://www.formula1telemetry.com)" linking directly to the relevant race, driver, team, comparison, or guide URL. Support: formula1telemetry@gmail.com.

@@ -2,28 +2,31 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
-import { Users, ChevronRight, User, Activity, Award } from "lucide-react";
+import { Users, ChevronRight, Award } from "lucide-react";
 import { QuickAnswer } from "@/components/ui/quick-answer";
 import { FAQAccordion } from "@/components/ui/faq-accordion";
 import { ProMarketingCard } from "@/components/pro/pro-marketing-card";
 import { getTeamColor } from "@/lib/utils";
 import { getLiveStandingsSnapshot } from "@/lib/api/f1-live-server";
+import {
+  SEASON_CONSTRUCTOR_COUNT,
+  SEASON_DRIVER_COUNT,
+  SEASON_YEAR,
+} from "@/lib/season";
 
-export const revalidate = 3600; // ISR hourly to reduce Vercel ISR reads/writes
+export const revalidate = 900; // ISR every 15 mins
 
 const CANONICAL_URL = "https://www.formula1telemetry.com/drivers";
 
 export const metadata: Metadata = {
-  title: "2026 F1 Drivers Grid & Profiles | Formula 1 Telemetry",
-  description:
-    "Complete 2026 Formula 1 driver roster, championship standings, career numbers, team telemetry benchmarks, and driver comparisons for all active drivers.",
+  title: `${SEASON_YEAR} F1 Drivers Grid & Profiles`,
+  description: `Complete ${SEASON_YEAR} Formula 1 driver roster, championship standings, career numbers, team telemetry benchmarks, and driver comparisons for all ${SEASON_DRIVER_COUNT} active drivers.`,
   alternates: {
     canonical: CANONICAL_URL,
   },
   openGraph: {
-    title: "2026 F1 Drivers Grid & Profiles | Formula 1 Telemetry",
-    description:
-      "Profiles, career statistics, telemetry offsets, and championship standings for all 25 active Formula 1 drivers.",
+    title: `${SEASON_YEAR} F1 Drivers Grid & Profiles | Formula 1 Telemetry`,
+    description: `Profiles, career statistics, telemetry offsets, and championship standings for all ${SEASON_DRIVER_COUNT} active Formula 1 drivers.`,
     url: CANONICAL_URL,
     type: "website",
   },
@@ -31,9 +34,8 @@ export const metadata: Metadata = {
 
 const DRIVER_FAQS = [
   {
-    question: "Who are the top drivers in the 2026 Formula 1 World Championship?",
-    answer:
-      "The 2026 championship battle is led by Andrea Kimi Antonelli (#12, Mercedes), Max Verstappen (#3, Red Bull Racing), George Russell (#63, Mercedes), Lewis Hamilton (#44, Ferrari), Lando Norris (#1, McLaren), and Charles Leclerc (#16, Ferrari), across the active 25-driver championship roster.",
+    question: `Who are the top drivers in the ${SEASON_YEAR} Formula 1 World Championship?`,
+    answer: `The ${SEASON_YEAR} grid is led by defending World Champion Andrea Kimi Antonelli (#12, Mercedes), Max Verstappen (#3, Red Bull Racing), George Russell (#63, Mercedes), Lando Norris (#4, McLaren), Lewis Hamilton (#44, Ferrari), and Charles Leclerc (#16, Ferrari), across the ${SEASON_DRIVER_COUNT}-driver roster.`,
   },
   {
     question: "How is driver telemetry pace offset calculated?",
@@ -43,12 +45,12 @@ const DRIVER_FAQS = [
   {
     question: "Can I compare telemetry traces between teammates?",
     answer:
-      "Yes. The telemetry comparison suite allows subscribers to overlay teammate traces (such as Norris vs Piastri or Leclerc vs Hamilton) using identical car setups to analyze braking points, throttle pickup, and steering inputs.",
+      "Yes. The telemetry comparison suite allows subscribers to overlay teammate traces (such as Norris vs Piastri or Bearman vs Câmara) using identical car setups to analyze braking points, throttle pickup, and steering inputs.",
   },
   {
     question: "How often are driver championship standings updated?",
     answer:
-      "Driver championship points, podium counts, and rankings update automatically within minutes of the official FIA race classification for each Grand Prix.",
+      "Driver championship points, podium counts, and rankings update automatically within minutes of the official FIA race classification for each Grand Prix and Sprint.",
   },
 ];
 
@@ -110,27 +112,29 @@ export default async function DriversPage() {
         <header className="space-y-3">
           <div className="flex items-center gap-2">
             <Badge variant="racing" className="text-xs">DRIVER ROSTER</Badge>
-            <span className="text-xs font-mono text-zinc-500">25 CHAMPIONSHIP DRIVERS</span>
+            <span className="text-xs font-mono text-zinc-500">
+              {SEASON_DRIVER_COUNT} CHAMPIONSHIP DRIVERS
+            </span>
           </div>
           <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight uppercase flex items-center gap-3">
             <Users className="w-8 h-8 sm:w-10 h-10 text-racing-red" />
-            <span>2026 Formula 1 Championship Drivers</span>
+            <span>{SEASON_YEAR} Formula 1 Championship Drivers</span>
           </h1>
 
           <QuickAnswer
-            question="Who are the 2026 Formula 1 drivers?"
-            answer="The 2026 Formula 1 grid features 25 active drivers representing 11 constructor teams, headlined by championship leader Andrea Kimi Antonelli (Mercedes), Max Verstappen (Red Bull Racing), George Russell (Mercedes), and Lewis Hamilton (Ferrari). Each driver profile provides individual telemetry benchmarks, throttle aggression ratings, and season points standings."
+            question={`Who are the ${SEASON_YEAR} Formula 1 drivers?`}
+            answer={`The ${SEASON_YEAR} Formula 1 grid features ${SEASON_DRIVER_COUNT} active drivers representing ${SEASON_CONSTRUCTOR_COUNT} constructor teams, headlined by defending World Champion Andrea Kimi Antonelli (#12, Mercedes), Max Verstappen (#3, Red Bull Racing), Lando Norris (#4, McLaren), Lewis Hamilton (#44, Ferrari), and Haas rookie Rafael Câmara (#50).`}
           />
 
           <p className="text-xs sm:text-sm text-zinc-400 max-w-2xl">
             Driver profiles, car racing numbers, constructor affiliations, and championship performance metrics for the active World Championship grid.{" "}
-            <Link href="/teams" className="text-racing-cyan hover:underline">Explore 2026 Teams</Link>{" "}
+            <Link href="/teams" className="text-racing-cyan hover:underline">Explore {SEASON_YEAR} Teams</Link>{" "}
             •{" "}
             <Link href="/compare" className="text-racing-cyan hover:underline">Compare Drivers Head-to-Head</Link>
           </p>
         </header>
 
-        {/* Grid of 2026 Championship Drivers (Server-rendered HTML) */}
+        {/* Grid of 2027 Championship Drivers (Server-rendered HTML) */}
         <section aria-label="Championship Drivers" className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
           {drivers.map((driver) => {
             const teamColor = driver.teamColor || getTeamColor(driver.constructorId);

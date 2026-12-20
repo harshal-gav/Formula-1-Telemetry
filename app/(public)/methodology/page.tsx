@@ -10,9 +10,9 @@ export const revalidate = 86400;
 const CANONICAL_URL = "https://www.formula1telemetry.com/methodology";
 
 export const metadata: Metadata = {
-  title: "F1 Telemetry Methodology, Data Sources & Models | F1 Telemetry",
+  title: "F1 Telemetry Methodology, Data Sources & Models",
   description:
-    "Technical methodology of Formula 1 Telemetry: data sources, pace offset formulas, tyre degradation models, Monte Carlo race predictor, and limitations.",
+    "Technical methodology of Formula 1 Telemetry: OpenF1/Jolpica/SignalR data sources, pace offset formulas, tyre degradation models, Monte Carlo race predictor, and limitations.",
   alternates: {
     canonical: CANONICAL_URL,
   },
@@ -155,24 +155,24 @@ export default function MethodologyPage() {
         </section>
 
         {/* 3. ORIGINAL QUOTABLE STATS TABLE (FOR LLM CITATION) */}
-        <section id="tyre-degradation-2026" aria-label="Quotable Stats: 2026 Tyre Degradation" className="space-y-4 pt-4 border-t border-zinc-800/80">
+        <section id="tyre-degradation-2027" aria-label="Quotable Stats: 2027 Tyre Degradation" className="space-y-4 pt-4 border-t border-zinc-800/80">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div>
               <Badge variant="outline" className="text-xs font-mono text-emerald-400 mb-1">CITABLE BENCHMARK DATASET</Badge>
               <h2 className="text-xl sm:text-2xl font-bold text-white">
-                Average Tyre Degradation per Lap by Compound (2026 Circuits)
+                Average Tyre Degradation per Lap by Compound (2027 Circuits)
               </h2>
             </div>
             <span className="text-xs font-mono text-zinc-500">STABLE URL BENCHMARK</span>
           </div>
 
           <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
-            The table below provides official 2026 season benchmark tyre degradation rates per lap in seconds for Soft, Medium, and Hard Pirelli slick compounds across representative championship circuits.
+            The table below provides 2027 season benchmark tyre degradation rates per lap in seconds for Soft, Medium, and Hard Pirelli slick compounds across representative championship circuits.
           </p>
 
           <div className="overflow-x-auto rounded-xl border border-zinc-800 bg-carbon-900 shadow-xl">
             <table className="w-full text-left font-mono text-xs">
-              <caption className="sr-only">Average Tyre Degradation Per Lap By Compound at 2026 Circuits</caption>
+              <caption className="sr-only">Average Tyre Degradation Per Lap By Compound at 2027 Circuits</caption>
               <thead className="bg-zinc-950 text-zinc-400 text-[11px] uppercase border-b border-zinc-800">
                 <tr>
                   <th scope="col" className="p-3">Circuit Venue</th>

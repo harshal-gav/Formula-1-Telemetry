@@ -4,11 +4,10 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Zap, ArrowRight, Flag, Radio } from "lucide-react";
 import { useSubscription } from "@/hooks/use-subscription";
+import { SEASON_YEAR } from "@/lib/season";
 import {
   GrandPrixCircuit,
-  findCurrentLiveGrandPrix,
-  findLatestCompletedGrandPrix,
-  findNextUpcomingGrandPrix,
+  findFocusGrandPrix,
   getDynamicGrandPrixList,
 } from "@/lib/grand-prix";
 
@@ -20,7 +19,7 @@ interface BannerLiveSummary {
   topLeader?: string;
 }
 
-const BANNER_CACHE_KEY = "f1_banner_weekend_v1";
+const BANNER_CACHE_KEY = "f1_banner_weekend_v2";
 
 export function ProBanner() {
   const { isPro } = useSubscription();
@@ -29,13 +28,19 @@ export function ProBanner() {
 
   useEffect(() => {
     const gps = getDynamicGrandPrixList();
-    const initial =
-      findCurrentLiveGrandPrix(gps) ||
-      findLatestCompletedGrandPrix(gps) ||
-      findNextUpcomingGrandPrix(gps);
-    setFocusGP(initial || null);
+    setFocusGP(findFocusGrandPrix(gps) || null);
 
     let active = true;
+    let pollTimer: ReturnType<typeof setInterval> | null = null;
+    let currentIntervalMs = 60000;
+
+    const schedulePoll = (intervalMs: number) => {
+      if (pollTimer && currentIntervalMs === intervalMs) return;
+      if (pollTimer) clearInterval(pollTimer);
+      currentIntervalMs = intervalMs;
+      pollTimer = setInterval(() => fetchLatest(true), intervalMs);
+    };
+
     const applyData = (data: any) => {
       if (!active || !data) return;
       const resolved: GrandPrixCircuit | null =
@@ -50,39 +55,58 @@ export function ProBanner() {
           totalLaps: data.liveRaceSummary.totalLaps,
           topLeader: p1 ? `${p1.code} P1` : undefined,
         });
+      } else {
+        setLiveSummary(null);
       }
     };
 
-    try {
-      const cachedRaw = sessionStorage.getItem(BANNER_CACHE_KEY);
-      if (cachedRaw) {
-        const cached = JSON.parse(cachedRaw);
-        if (cached?.data && cached.expiresAt > Date.now()) {
-          applyData(cached.data);
-          return () => {
-            active = false;
-          };
-        }
-      }
-    } catch {}
-
-    fetch("/api/f1/weekend?slim=1")
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data) => {
-        if (!data) return;
-        applyData(data);
+    const fetchLatest = (bypassCache = false) => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      if (!bypassCache) {
         try {
-          const ttlMs = data.liveRaceSummary?.isLive ? 45 * 1000 : 10 * 60 * 1000;
-          sessionStorage.setItem(
-            BANNER_CACHE_KEY,
-            JSON.stringify({ data, expiresAt: Date.now() + ttlMs })
-          );
+          const cachedRaw = sessionStorage.getItem(BANNER_CACHE_KEY);
+          if (cachedRaw) {
+            const cached = JSON.parse(cachedRaw);
+            if (cached?.data && cached.expiresAt > Date.now()) {
+              applyData(cached.data);
+              const cachedLive = Boolean(cached.data?.liveGP || cached.data?.liveRaceSummary?.isLive);
+              schedulePoll(cachedLive ? 20000 : 60000);
+              return;
+            }
+          }
         } catch {}
-      })
-      .catch(() => {});
+      }
+
+      fetch("/api/f1/weekend?slim=1")
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (!data) return;
+          applyData(data);
+          const isLive = Boolean(data.liveGP || data.liveRaceSummary?.isLive);
+          try {
+            const ttlMs = isLive ? 20 * 1000 : 60 * 1000;
+            sessionStorage.setItem(
+              BANNER_CACHE_KEY,
+              JSON.stringify({ data, expiresAt: Date.now() + ttlMs })
+            );
+          } catch {}
+          schedulePoll(isLive ? 20000 : 60000);
+        })
+        .catch(() => {});
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === "visible") fetchLatest(true);
+    };
+
+    fetchLatest(false);
+    schedulePoll(60000);
+    document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
       active = false;
+      if (pollTimer) clearInterval(pollTimer);
+      document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
 
@@ -105,7 +129,9 @@ export function ProBanner() {
               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider shrink-0 ${
                 isLiveNow
                   ? "bg-red-600 text-white animate-pulse"
-                  : "bg-zinc-800 text-amber-300 border border-zinc-700"
+                  : focusGP.status === "completed"
+                  ? "bg-zinc-800 text-amber-300 border border-zinc-700"
+                  : "bg-zinc-800 text-racing-cyan border border-zinc-700"
               }`}
             >
               {isLiveNow ? (
@@ -113,10 +139,15 @@ export function ProBanner() {
                   <Radio className="w-3 h-3" />
                   LIVE R{focusGP.round}
                 </>
-              ) : (
+              ) : focusGP.status === "completed" ? (
                 <>
                   <Flag className="w-3 h-3" />
                   LATEST R{focusGP.round}
+                </>
+              ) : (
+                <>
+                  <Flag className="w-3 h-3" />
+                  NEXT R{focusGP.round}
                 </>
               )}
             </span>
@@ -132,7 +163,7 @@ export function ProBanner() {
                   }`
                 : focusGP.result?.winner
                 ? `• Winner: ${focusGP.result.winner}`
-                : `• ${focusGP.circuitName}`}
+                : `• ${focusGP.circuitName} (${focusGP.date})`}
             </span>
 
             <span className="hidden sm:inline-flex items-center gap-0.5 text-[10px] text-amber-400 font-semibold group-hover:underline shrink-0">
@@ -141,23 +172,23 @@ export function ProBanner() {
           </Link>
         ) : (
           <Link href="/races" className="text-white font-bold text-xs hover:text-racing-red">
-            2026 F1 Championship Hub →
+            {SEASON_YEAR} F1 Championship Hub →
           </Link>
         )}
 
         {/* Right: Pro Advanced Analytics Callout & Upgrade CTA */}
         <div className="flex items-center gap-2 shrink-0 ml-auto">
           {!isPro && (
-            <span className="hidden lg:inline text-[11px] text-zinc-300">
-              Pro Suite: 60fps Track Map • Telemetry • Tyre Strategy • AI Predictor{" "}
-              <strong className="text-amber-400">$9.99/mo</strong>
+            <span className="hidden lg:inline text-[11px] text-zinc-200">
+              {SEASON_YEAR} Pro Pass: 60fps Map • 350kW Overtake • Tyre Cliffs • AI Odds{" "}
+              <strong className="text-amber-300">$9.99/mo</strong>
             </span>
           )}
 
           <Link
             href={isPro ? "/pro/live-timing" : "/pricing"}
             prefetch={false}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-racing-red hover:bg-red-600 text-white font-bold text-[10px] sm:text-[11px] uppercase tracking-wider transition-all shadow-sm shadow-racing-red/40 hover:scale-[1.02]"
+            className="pro-cta-sheen inline-flex items-center gap-1 px-3 py-1 rounded bg-racing-red hover:bg-red-600 text-white font-bold text-[10px] sm:text-[11px] uppercase tracking-wider transition-all shadow-sm shadow-racing-red/40 hover:scale-[1.02]"
           >
             <Zap className="w-3 h-3 fill-white shrink-0" />
             <span>
@@ -165,7 +196,7 @@ export function ProBanner() {
                 ? "Open Live Pro Suite"
                 : isLiveNow
                 ? "Watch Live Pro Tracker"
-                : "Get Pro Analytics"}
+                : `Get ${SEASON_YEAR} Pro • $9.99`}
             </span>
             <ArrowRight className="w-3 h-3 shrink-0" />
           </Link>

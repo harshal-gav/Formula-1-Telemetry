@@ -3,6 +3,7 @@ import path from "path";
 import crypto from "crypto";
 import { GRAND_PRIX_LIST, GrandPrixCircuit } from "@/lib/grand-prix";
 import { PRO_DRIVERS } from "@/lib/drivers";
+import { SEASON_YEAR } from "@/lib/season";
 import {
   getMultiviewerTrackMapForGP,
   getSignalRLiveSessionPayload,
@@ -287,12 +288,15 @@ function toTitleCaseName(fullName?: string, first?: string, last?: string): stri
 
 // Circuit matching aliases between GrandPrixCircuit and OpenF1 sessions
 const CIRCUIT_ALIASES: Record<string, string[]> = {
+  sakhir: ["sakhir", "bahrain"],
+  jeddah: ["jeddah"],
   albert_park: ["melbourne", "albert park"],
   shanghai: ["shanghai"],
   suzuka: ["suzuka"],
   miami: ["miami", "miami gardens"],
   villeneuve: ["montreal", "montréal"],
   monaco: ["monaco", "monte carlo"],
+  portimao: ["portimao", "portimão", "algarve"],
   catalunya: ["barcelona", "catalunya", "montmelo"],
   red_bull_ring: ["spielberg", "austria"],
   silverstone: ["silverstone"],
@@ -302,6 +306,7 @@ const CIRCUIT_ALIASES: Record<string, string[]> = {
   monza: ["monza"],
   madring: ["madrid", "madring"],
   baku: ["baku"],
+  istanbul: ["istanbul"],
   sepang: ["kuala lumpur", "sepang"],
   marina_bay: ["singapore", "marina bay"],
   americas: ["austin", "americas"],
@@ -310,8 +315,6 @@ const CIRCUIT_ALIASES: Record<string, string[]> = {
   vegas: ["las vegas"],
   losail: ["lusail", "losail", "qatar"],
   yas_marina: ["yas marina", "abu dhabi"],
-  sakhir: ["sakhir", "bahrain"],
-  jeddah: ["jeddah"],
 };
 
 function findGP(gpId: string, roundParam?: number): GrandPrixCircuit {
@@ -590,50 +593,54 @@ export async function getProSessionData(
   includeJolpica = false
 ): Promise<ProSessionPayload> {
   const gp = findGP(gpId, roundParam);
-  const wantLiveRace =
-    requestedSessionType === "auto" || requestedSessionType.toLowerCase() === "race";
+  const liveSignalR = await getSignalRLiveSessionPayload(gp).catch(() => null);
+  const signalRMatchesRequest =
+    liveSignalR?.session?.isLive &&
+    (requestedSessionType === "auto" ||
+      liveSignalR.session.sessionName.toLowerCase() === requestedSessionType.toLowerCase());
 
-  if (wantLiveRace) {
-    const liveSignalR = await getSignalRLiveSessionPayload(gp).catch(() => null);
-    if (liveSignalR?.session?.isLive) {
-      if (includeJolpica && gp.round > 0) {
-        const jQuali = await fetchJolpicaServer<any>(`/${new Date(gp.date).getFullYear()}/${gp.round}/qualifying.json`, 1800);
-        const qList = jQuali?.MRData?.RaceTable?.Races?.[0]?.QualifyingResults || [];
-        const poleSec = qList.length > 0 ? parseLapTimeStr(qList[0].Q3 || qList[0].Q2 || qList[0].Q1) : null;
-        for (const q of qList) {
-          const bestStr = q.Q3 || q.Q2 || q.Q1 || "";
-          const bestSec = parseLapTimeStr(bestStr);
-          const code = q.Driver?.code || q.Driver?.familyName?.slice(0, 3).toUpperCase() || "DRV";
-          const matchPro = PRO_DRIVERS.find((d) => d.code === code);
-          liveSignalR.qualifyingGrid.push({
-            driverNumber: Number(q.number) || matchPro?.number || 0,
-            code,
-            fullName: `${q.Driver?.givenName || ""} ${q.Driver?.familyName || ""}`.trim(),
-            constructorId: q.Constructor?.constructorId || matchPro?.constructorId || "unknown",
-            constructorName: q.Constructor?.name || matchPro?.constructorName || "Team",
-            teamColor: matchPro?.teamColor || normalizeTeamColor(null, q.Constructor?.name),
-            gridPosition: Number(q.position),
-            bestLapSeconds: bestSec,
-            bestLapFormatted: bestStr || formatLapTimeSec(bestSec),
-            gapToPoleSeconds: bestSec !== null && poleSec !== null ? Number(Math.max(0, bestSec - poleSec).toFixed(3)) : 0,
-          });
-        }
+  if (signalRMatchesRequest && liveSignalR) {
+    if (includeJolpica && gp.round > 0) {
+      const targetYear = new Date(`${gp.date}T12:00:00Z`).getFullYear() || SEASON_YEAR;
+      const jQuali = await fetchJolpicaServer<any>(`/${targetYear}/${gp.round}/qualifying.json`, 120);
+      const qList =
+        Number(jQuali?.MRData?.RaceTable?.season || targetYear) === targetYear
+          ? jQuali?.MRData?.RaceTable?.Races?.[0]?.QualifyingResults || []
+          : [];
+      const poleSec = qList.length > 0 ? parseLapTimeStr(qList[0].Q3 || qList[0].Q2 || qList[0].Q1) : null;
+      for (const q of qList) {
+        const bestStr = q.Q3 || q.Q2 || q.Q1 || "";
+        const bestSec = parseLapTimeStr(bestStr);
+        const code = q.Driver?.code || q.Driver?.familyName?.slice(0, 3).toUpperCase() || "DRV";
+        const matchPro = PRO_DRIVERS.find((d) => d.code === code);
+        liveSignalR.qualifyingGrid.push({
+          driverNumber: Number(q.number) || matchPro?.number || 0,
+          code,
+          fullName: `${q.Driver?.givenName || ""} ${q.Driver?.familyName || ""}`.trim(),
+          constructorId: q.Constructor?.constructorId || matchPro?.constructorId || "unknown",
+          constructorName: q.Constructor?.name || matchPro?.constructorName || "Team",
+          teamColor: matchPro?.teamColor || normalizeTeamColor(null, q.Constructor?.name),
+          gridPosition: Number(q.position),
+          bestLapSeconds: bestSec,
+          bestLapFormatted: bestStr || formatLapTimeSec(bestSec),
+          gapToPoleSeconds: bestSec !== null && poleSec !== null ? Number(Math.max(0, bestSec - poleSec).toFixed(3)) : 0,
+        });
       }
-      return liveSignalR;
     }
+    return liveSignalR;
   }
 
   const payloadCacheKey = `payload:session:${gp.id}:${requestedSessionType}:${includeJolpica}`;
   const cachedPayload = getCached<ProSessionPayload>(payloadCacheKey);
   if (cachedPayload) return cachedPayload;
 
-  const year = new Date(`${gp.date}T12:00:00Z`).getFullYear() || new Date().getFullYear();
-  const seasonYear = year >= 2023 ? year : 2026;
+  const year = new Date(`${gp.date}T12:00:00Z`).getFullYear() || SEASON_YEAR;
+  const seasonYear = year >= 2023 ? year : SEASON_YEAR;
   const now = Date.now();
 
   let yearSessions: OpenF1Session[] = [];
   try {
-    yearSessions = await fetchOpenF1Server<OpenF1Session[]>(`/sessions?year=${seasonYear}`, 900);
+    yearSessions = await fetchOpenF1Server<OpenF1Session[]>(`/sessions?year=${seasonYear}`, 120);
   } catch (err) {
     console.warn("[OpenF1 Server] Failed to fetch sessions:", err);
   }
@@ -688,17 +695,22 @@ export async function getProSessionData(
     }
   }
 
-  // Fetch Jolpica Qualifying + Race results only when requested (e.g. Predictor)
+  // Fetch Jolpica Qualifying + Race results only when requested AND the GP weekend window has started
   const qualifyingGrid: QualifyingGridEntry[] = [];
   const raceResults: RaceResultEntry[] = [];
+  const gpCenterMs = Date.parse(`${gp.date}T12:00:00Z`);
+  const weekendStarted = Number.isNaN(gpCenterMs) || now >= gpCenterMs - 3.5 * 24 * 60 * 60 * 1000;
 
-  if (includeJolpica && gp.round > 0) {
+  if (includeJolpica && gp.round > 0 && weekendStarted) {
     const [jQuali, jRace] = await Promise.all([
       fetchJolpicaServer<any>(`/${seasonYear}/${gp.round}/qualifying.json`, 1800),
       fetchJolpicaServer<any>(`/${seasonYear}/${gp.round}/results.json`, 1800),
     ]);
 
-    const qList = jQuali?.MRData?.RaceTable?.Races?.[0]?.QualifyingResults || [];
+    const qList =
+      Number(jQuali?.MRData?.RaceTable?.season || seasonYear) === seasonYear
+        ? jQuali?.MRData?.RaceTable?.Races?.[0]?.QualifyingResults || []
+        : [];
     const poleSec =
       qList.length > 0
         ? parseLapTimeStr(qList[0].Q3 || qList[0].Q2 || qList[0].Q1)
@@ -724,7 +736,10 @@ export async function getProSessionData(
       });
     }
 
-    const rList = jRace?.MRData?.RaceTable?.Races?.[0]?.Results || [];
+    const rList =
+      Number(jRace?.MRData?.RaceTable?.season || seasonYear) === seasonYear
+        ? jRace?.MRData?.RaceTable?.Races?.[0]?.Results || []
+        : [];
     for (const r of rList) {
       raceResults.push({
         position: Number(r.position),
@@ -1087,7 +1102,10 @@ function buildProjectedTrace(
   driver2Number: number
 ): ProTracePayload {
   const d1Pro = PRO_DRIVERS.find((d) => d.number === driver1Number) || PRO_DRIVERS[0];
-  const d2Pro = PRO_DRIVERS.find((d) => d.number === driver2Number) || PRO_DRIVERS[1];
+  const d2Pro =
+    PRO_DRIVERS.find((d) => d.number === driver2Number && d.number !== d1Pro.number) ||
+    PRO_DRIVERS.find((d) => d.number !== d1Pro.number) ||
+    PRO_DRIVERS[1];
 
   const d1: SessionDriverInfo = {
     driverNumber: d1Pro.number,
@@ -1231,8 +1249,8 @@ export async function getProTelemetryTrace(params: {
   if (sessionData.mode !== "openf1" || !sessionData.session) {
     return buildProjectedTrace(
       gp,
-      params.driver1Number || 1,
-      params.driver2Number || 12
+      params.driver1Number || PRO_DRIVERS[0].number,
+      params.driver2Number || PRO_DRIVERS[1].number
     );
   }
 
@@ -1248,7 +1266,11 @@ export async function getProTelemetryTrace(params: {
     drivers[0];
 
   if (!d1 || !d2) {
-    return buildProjectedTrace(gp, params.driver1Number || 1, params.driver2Number || 12);
+    return buildProjectedTrace(
+      gp,
+      params.driver1Number || PRO_DRIVERS[0].number,
+      params.driver2Number || PRO_DRIVERS[1].number
+    );
   }
 
   const findTargetLap = (driver: SessionDriverInfo, requestedLap?: number): NormalizedLap | undefined => {
@@ -1640,13 +1662,13 @@ export async function getProLiveTimingData(
   const gp = findGP(gpId, roundParam);
 
   // During a live F1 session, OpenF1 REST returns 401; stream sub-second real-time timing via official F1 SignalR
-  const wantLiveRace =
-    requestedSessionType === "auto" || requestedSessionType.toLowerCase() === "race";
-  if (wantLiveRace) {
-    const signalrLive = await getSignalRLiveTimingPayload(gp).catch(() => null);
-    if (signalrLive?.session?.isLive) {
-      return signalrLive;
-    }
+  const signalrLive = await getSignalRLiveTimingPayload(gp).catch(() => null);
+  const signalRMatchesRequest =
+    signalrLive?.session?.isLive &&
+    (requestedSessionType === "auto" ||
+      signalrLive.session.sessionName.toLowerCase() === requestedSessionType.toLowerCase());
+  if (signalRMatchesRequest && signalrLive) {
+    return signalrLive;
   }
 
   const liveCacheKey = `payload:live:${gp.id}:${requestedSessionType}`;
@@ -1655,16 +1677,20 @@ export async function getProLiveTimingData(
 
   const baseSession = await getProSessionData(gp.id, requestedSessionType, gp.round, false);
 
-  // If OpenF1 failed while SignalR still has last snapshot, prefer SignalR snapshot over static fallback
-  if (baseSession.mode !== "openf1" && wantLiveRace) {
-    const signalrFallback = await getSignalRLiveTimingPayload(gp).catch(() => null);
-    if (signalrFallback) return signalrFallback;
+  // If OpenF1 failed while SignalR still has last snapshot for this session, prefer SignalR snapshot over static fallback
+  if (
+    baseSession.mode !== "openf1" &&
+    signalrLive &&
+    (requestedSessionType === "auto" ||
+      signalrLive.session?.sessionName?.toLowerCase() === requestedSessionType.toLowerCase())
+  ) {
+    return signalrLive;
   }
 
   if (baseSession.mode !== "openf1" || !baseSession.session) {
     const mvBundle = await getMultiviewerTrackMapForGP(gp).catch(() => null);
     const fallbackMap = mvBundle?.trackMap || buildFallbackTrackMap(gp);
-    const rows: LiveTimingRow[] = baseSession.drivers.slice(0, 20).map((d, idx) => ({
+    const rows: LiveTimingRow[] = baseSession.drivers.slice(0, 22).map((d, idx) => ({
       position: idx + 1,
       driverNumber: d.driverNumber,
       code: d.code,

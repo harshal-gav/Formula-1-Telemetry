@@ -10,7 +10,7 @@ const CANONICAL_BASE_URL = "https://www.formula1telemetry.com";
 export default function sitemap(): MetadataRoute.Sitemap {
   const dynamicGPs = getDynamicGrandPrixList();
   const lastSyncDate = new Date();
-  const policyDate = new Date("2026-11-01T00:00:00Z");
+  const policyDate = new Date("2026-12-20T00:00:00Z");
 
   // Core indexable hubs (excluding private/auth/gated routes)
   const coreRoutes: MetadataRoute.Sitemap = [
@@ -28,10 +28,10 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${CANONICAL_BASE_URL}/changelog`, lastModified: lastSyncDate, changeFrequency: "weekly", priority: 0.65 },
     { url: `${CANONICAL_BASE_URL}/terms`, lastModified: policyDate, changeFrequency: "monthly", priority: 0.3 },
     { url: `${CANONICAL_BASE_URL}/privacy`, lastModified: policyDate, changeFrequency: "monthly", priority: 0.3 },
-    { url: `${CANONICAL_BASE_URL}/refund`, lastModified: policyDate, changeFrequency: "monthly", priority: 0.3 },
+    { url: `${CANONICAL_BASE_URL}/cancellation`, lastModified: policyDate, changeFrequency: "monthly", priority: 0.3 },
   ];
 
-  // 23 Programmatic Grand Prix race pages
+  // 24 Programmatic 2027 Grand Prix race pages
   const raceRoutes: MetadataRoute.Sitemap = dynamicGPs
     .filter((gp) => gp.round > 0)
     .map((gp) => ({
@@ -42,7 +42,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: gp.status === "live" ? 0.95 : 0.85,
     }));
 
-  // 23 Programmatic Circuit telemetry pages
+  // 24 Programmatic 2027 Circuit telemetry pages
   const circuitRoutes: MetadataRoute.Sitemap = dynamicGPs
     .filter((gp) => gp.round > 0)
     .map((gp) => ({
@@ -52,7 +52,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.75,
     }));
 
-  // 25 Programmatic Driver profile pages
+  // 22 Programmatic 2027 Driver profile pages
   const driverRoutes: MetadataRoute.Sitemap = PRO_DRIVERS.map((d) => ({
     url: `${CANONICAL_BASE_URL}/drivers/${d.id}`,
     lastModified: lastSyncDate,
@@ -60,7 +60,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.85,
   }));
 
-  // 11 Programmatic 2026 Constructor team pages
+  // 11 Programmatic 2027 Constructor team pages
   const teamRoutes: MetadataRoute.Sitemap = TEAM_PROFILES.map((t) => ({
     url: `${CANONICAL_BASE_URL}/teams/${t.id}`,
     lastModified: lastSyncDate,
@@ -76,7 +76,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.85,
   }));
 
-  // 8 Technical Explainer & 2026 Guides
+  // 8 Technical Explainer & 2027 Guides
   const guideRoutes: MetadataRoute.Sitemap = ALL_GUIDES_LIST.map((g) => ({
     url: `${CANONICAL_BASE_URL}/guides/${g.slug}`,
     lastModified: lastSyncDate,

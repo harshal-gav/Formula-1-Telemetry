@@ -4,13 +4,13 @@ import {
   DriverStanding,
   JolpicaMRData,
   PitStop,
-  QualifyingResult,
   Race,
   RaceLap,
-  RaceResult,
 } from "./types";
+import { SEASON_YEAR } from "@/lib/season";
 
 const JOLPICA_BASE_URL = "https://api.jolpi.ca/ergast/f1";
+const DEFAULT_SEASON = String(SEASON_YEAR);
 
 // In-memory cache for both server-side SSR/SSG and client-side runs
 const memoryCache = new Map<string, { data: any; expiry: number }>();
@@ -42,7 +42,7 @@ function getCache<T>(key: string): T | null {
   return null;
 }
 
-function setCache<T>(key: string, data: T, ttlMinutes = 30) {
+function setCache<T>(key: string, data: T, ttlMinutes = 2) {
   const expiry = Date.now() + ttlMinutes * 60 * 1000;
   memoryCache.set(key, { data, expiry });
 
@@ -56,7 +56,7 @@ function setCache<T>(key: string, data: T, ttlMinutes = 30) {
   }
 }
 
-async function fetchJolpica<T>(endpoint: string, ttlMinutes = 30): Promise<T> {
+async function fetchJolpica<T>(endpoint: string, ttlMinutes = 2): Promise<T> {
   const cacheKey = endpoint.replace(/[^a-zA-Z0-9]/g, "_");
   const cached = getCache<T>(cacheKey);
   if (cached) return cached;
@@ -77,6 +77,10 @@ async function fetchJolpica<T>(endpoint: string, ttlMinutes = 30): Promise<T> {
       },
       ...(typeof window === "undefined" ? { next: { revalidate: ttlMinutes * 60 } } : {}),
     });
+
+    if (res.status === 404) {
+      return { MRData: { RaceTable: { Races: [] }, StandingsTable: { StandingsLists: [] }, DriverTable: { Drivers: [] } } } as unknown as T;
+    }
 
     if (res.status === 429) {
       console.warn("Jolpica rate limit reached (429). Checking cache fallback.");
@@ -110,70 +114,69 @@ async function fetchJolpica<T>(endpoint: string, ttlMinutes = 30): Promise<T> {
 
 export const jolpica = {
   /**
-   * Get all races for a season (defaults to 'current')
+   * Get all races for a season (defaults to active season year)
    */
-  async getRaces(season: string = "current"): Promise<Race[]> {
-    const res = await fetchJolpica<JolpicaMRData<any>>(`/${season}.json`, 60);
+  async getRaces(season: string = DEFAULT_SEASON): Promise<Race[]> {
+    const res = await fetchJolpica<JolpicaMRData<any>>(`/${season}.json`, 10);
     return res.MRData.RaceTable?.Races || [];
   },
 
   /**
    * Get race results for a round
    */
-  async getRaceResults(season: string = "current", round: string = "last"): Promise<Race | null> {
-    const res = await fetchJolpica<JolpicaMRData<any>>(`/${season}/${round}/results.json`, 15);
-    return res.MRData.RaceTable?.Races[0] || null;
+  async getRaceResults(season: string = DEFAULT_SEASON, round: string = "last"): Promise<Race | null> {
+    const res = await fetchJolpica<JolpicaMRData<any>>(`/${season}/${round}/results.json`, 2);
+    return res.MRData.RaceTable?.Races?.[0] || null;
   },
 
   /**
    * Get qualifying results for a round
    */
-  async getQualifyingResults(season: string = "current", round: string = "last"): Promise<Race | null> {
-    const res = await fetchJolpica<JolpicaMRData<any>>(`/${season}/${round}/qualifying.json`, 15);
-    return res.MRData.RaceTable?.Races[0] || null;
+  async getQualifyingResults(season: string = DEFAULT_SEASON, round: string = "last"): Promise<Race | null> {
+    const res = await fetchJolpica<JolpicaMRData<any>>(`/${season}/${round}/qualifying.json`, 2);
+    return res.MRData.RaceTable?.Races?.[0] || null;
   },
 
   /**
    * Get driver championship standings
    */
-  async getDriverStandings(season: string = "current"): Promise<DriverStanding[]> {
-    const res = await fetchJolpica<JolpicaMRData<any>>(`/${season}/driverStandings.json`, 15);
-    return res.MRData.StandingsTable?.StandingsLists[0]?.DriverStandings || [];
+  async getDriverStandings(season: string = DEFAULT_SEASON): Promise<DriverStanding[]> {
+    const res = await fetchJolpica<JolpicaMRData<any>>(`/${season}/driverStandings.json`, 2);
+    return res.MRData.StandingsTable?.StandingsLists?.[0]?.DriverStandings || [];
   },
 
   /**
    * Get constructor championship standings
    */
-  async getConstructorStandings(season: string = "current"): Promise<ConstructorStanding[]> {
-    const res = await fetchJolpica<JolpicaMRData<any>>(`/${season}/constructorStandings.json`, 15);
-    return res.MRData.StandingsTable?.StandingsLists[0]?.ConstructorStandings || [];
+  async getConstructorStandings(season: string = DEFAULT_SEASON): Promise<ConstructorStanding[]> {
+    const res = await fetchJolpica<JolpicaMRData<any>>(`/${season}/constructorStandings.json`, 2);
+    return res.MRData.StandingsTable?.StandingsLists?.[0]?.ConstructorStandings || [];
   },
 
   /**
    * Get pit stops for a round
    */
-  async getPitStops(season: string = "current", round: string = "last"): Promise<PitStop[]> {
-    const res = await fetchJolpica<JolpicaMRData<any>>(`/${season}/${round}/pitstops.json?limit=100`, 30);
-    return res.MRData.RaceTable?.Races[0]?.PitStops || [];
+  async getPitStops(season: string = DEFAULT_SEASON, round: string = "last"): Promise<PitStop[]> {
+    const res = await fetchJolpica<JolpicaMRData<any>>(`/${season}/${round}/pitstops.json?limit=100`, 5);
+    return res.MRData.RaceTable?.Races?.[0]?.PitStops || [];
   },
 
   /**
    * Get laps for a round
    */
-  async getLaps(season: string = "current", round: string = "last", lapNumber?: number): Promise<RaceLap[]> {
+  async getLaps(season: string = DEFAULT_SEASON, round: string = "last", lapNumber?: number): Promise<RaceLap[]> {
     const endpoint = lapNumber
       ? `/${season}/${round}/laps/${lapNumber}.json?limit=100`
       : `/${season}/${round}/laps.json?limit=2000`;
-    const res = await fetchJolpica<JolpicaMRData<any>>(endpoint, 30);
-    return res.MRData.RaceTable?.Races[0]?.Laps || [];
+    const res = await fetchJolpica<JolpicaMRData<any>>(endpoint, 5);
+    return res.MRData.RaceTable?.Races?.[0]?.Laps || [];
   },
 
   /**
    * Get driver roster for a season
    */
-  async getDrivers(season: string = "current"): Promise<Driver[]> {
-    const res = await fetchJolpica<JolpicaMRData<any>>(`/${season}/drivers.json?limit=100`, 60);
+  async getDrivers(season: string = DEFAULT_SEASON): Promise<Driver[]> {
+    const res = await fetchJolpica<JolpicaMRData<any>>(`/${season}/drivers.json?limit=100`, 15);
     return res.MRData.DriverTable?.Drivers || [];
   },
 };
-

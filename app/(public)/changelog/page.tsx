@@ -9,9 +9,9 @@ export const revalidate = 86400;
 const CANONICAL_URL = "https://www.formula1telemetry.com/changelog";
 
 export const metadata: Metadata = {
-  title: "Formula 1 Telemetry Platform Changelog & Data Feed",
+  title: "Platform Changelog & 2027 Data Feed",
   description:
-    "Track live platform updates, telemetry model improvements, race results sync logs, and data feed releases on Formula 1 Telemetry.",
+    "Track live platform updates, 2027 telemetry model improvements, race results sync logs, and data feed releases on Formula 1 Telemetry.",
   alternates: {
     canonical: CANONICAL_URL,
   },
@@ -25,6 +25,18 @@ export const metadata: Metadata = {
 };
 
 const CHANGELOG_ITEMS = [
+  {
+    date: "December 20, 2026",
+    version: "v3.0.0",
+    title: "2027 World Championship Migration, 24-Round Calendar & Real-Time Live Sync",
+    badge: "SEASON LAUNCH",
+    changes: [
+      "Upgraded full platform data, SEO schemas, and telemetry benchmarks for the 2027 FIA Formula 1 season (24 Grands Prix, 10 Sprint weekends, 22 drivers, 11 constructors).",
+      "Added Algarve International Circuit (Portimão, Round 9) and Intercity Istanbul Park (Round 17) alongside Bahrain Season Opener and Jeddah Round 2.",
+      "Updated 2027 driver grid and chassis lineups including Lando Norris (#4), Haas rookie Rafael Câmara (#50), and 58/42 ICE-ERS technical guides.",
+      "Upgraded live-sync pipeline across OpenF1 2027 sessions, Jolpica 2027 endpoints, F1 SignalR stream, GPProvider, Pro Banner, and public race/standings pages.",
+    ],
+  },
   {
     date: "December 6, 2026",
     version: "v2.5.0",

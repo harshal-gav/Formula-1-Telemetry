@@ -1,23 +1,25 @@
 import { NextRequest } from "next/server";
-import { GRAND_PRIX_LIST, getDynamicGrandPrixList } from "@/lib/grand-prix";
+import { findFocusGrandPrix, GRAND_PRIX_LIST, getDynamicGrandPrixList } from "@/lib/grand-prix";
 import { getSignalRLiveDelta, subscribeSignalRUpdates } from "@/lib/api/f1-signalr-live";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 export const maxDuration = 25;
 
-function resolveTargetGP(gpId: string, roundParam?: number) {
+function resolveTargetGP(gpId?: string | null, roundParam?: number) {
   const list = getDynamicGrandPrixList();
-  return (
-    list.find((g) => g.id === gpId || (roundParam !== undefined && g.round === roundParam)) ||
-    GRAND_PRIX_LIST.find((g) => g.id === gpId) ||
-    list[list.length - 1]
-  );
+  if (gpId || roundParam !== undefined) {
+    const match =
+      list.find((g) => (gpId && g.id === gpId) || (roundParam !== undefined && g.round === roundParam)) ||
+      (gpId ? GRAND_PRIX_LIST.find((g) => g.id === gpId) : undefined);
+    if (match) return match;
+  }
+  return findFocusGrandPrix(list);
 }
 
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
-  const gpId = sp.get("gpId") || "yas_marina";
+  const gpId = sp.get("gpId");
   const roundRaw = sp.get("round");
   const roundParam = roundRaw ? Number(roundRaw) : undefined;
   const gp = resolveTargetGP(gpId, Number.isFinite(roundParam) ? roundParam : undefined);

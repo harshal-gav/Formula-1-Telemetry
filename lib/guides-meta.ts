@@ -30,7 +30,7 @@ export const ALL_GUIDES_LIST: GuideSummary[] = [
     slug: "what-is-drs-in-f1-telemetry",
     title: "What is DRS and How is it Shown in Telemetry Traces?",
     description:
-      "Explore the engineering physics of the Drag Reduction System. Discover how DRS actuation appears on speed traces and acceleration slopes.",
+      "Explore the engineering physics of the Drag Reduction System and Overtake Mode. Discover how straightline drag reduction appears on speed traces.",
     readTime: "5 min read",
     category: "Aerodynamics",
     highlight: "Drag Reduction Coefficient & Speed Trap Deltas",
@@ -45,13 +45,13 @@ export const ALL_GUIDES_LIST: GuideSummary[] = [
     highlight: "Stint Decay Slopes, Thermal Blistering & Pit Windows",
   },
   {
-    slug: "2026-f1-active-aerodynamics-telemetry",
-    title: "2026 F1 Active Aerodynamics (X-Mode/Z-Mode) & MGU-K Telemetry Explained",
+    slug: "2027-f1-active-aerodynamics-telemetry",
+    title: "2027 F1 Active Aerodynamics (X-Mode/Z-Mode) & 58/42 Hybrid Telemetry",
     description:
-      "Master 2026 Formula 1 technical regulations: how 50/50 hybrid electrical MGU-K deployment, Manual Override, and low-drag straight-line aero appear on lap telemetry.",
+      "Master 2027 Formula 1 technical regulations: how the 420kW ICE / 300kW MGU-K (58/42) split, 375kW harvesting, 350kW Overtake Mode, and active aero appear on telemetry.",
     readTime: "8 min read",
-    category: "2026 Regulations",
-    highlight: "50/50 Hybrid Energy, Straightline Modes & Speed Traps",
+    category: "2027 Regulations",
+    highlight: "58/42 Hybrid Power, 375kW Regen & Overtake Mode",
   },
   {
     slug: "f1-sector-times-purple-mini-sectors-explained",

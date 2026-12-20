@@ -10,7 +10,7 @@ export const revalidate = 86400;
 const CANONICAL_URL = "https://www.formula1telemetry.com/about";
 
 export const metadata: Metadata = {
-  title: "About Formula 1 Telemetry | Mission & Engineering Team",
+  title: "About Us | Mission & F1 Engineering Team",
   description:
     "Meet the team behind Formula 1 Telemetry. Explore our mission, telemetry analytics philosophy, data engineering standards, and motorsport credentials.",
   alternates: {

@@ -38,7 +38,7 @@ const POSITION_COLORS = ["#27F4D2", "#4781D7", "#F47600", "#ED1131", "#FACC15", 
 
 function buildProjectedReplayFrames(totalLaps: number, baseLapTime: number, round: number): ReplayFrame[] {
   const frames: ReplayFrame[] = [];
-  const drivers = PRO_DRIVERS.slice(0, 20);
+  const drivers = PRO_DRIVERS.slice(0, 22);
 
   for (let lap = 1; lap <= totalLaps; lap++) {
     const snapshots = drivers.map((d, idx) => {

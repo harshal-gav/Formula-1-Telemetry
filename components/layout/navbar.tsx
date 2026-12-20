@@ -53,7 +53,7 @@ export function Navbar() {
               <span className="text-racing-red font-mono font-bold text-xs">TELEMETRY</span>
             </div>
             <span className="text-[9px] sm:text-[10px] text-zinc-400 -mt-1 font-mono tracking-widest uppercase hidden xs:block">
-              Grand Prix Analytics
+              2027 Season Analytics
             </span>
           </div>
         </Link>
@@ -130,9 +130,9 @@ export function Navbar() {
                 </Button>
               </Link>
               <Link href="/pricing" className="shrink-0">
-                <Button variant="racing" size="sm" className="h-8 px-3 text-xs font-bold gap-1 bg-gradient-to-r from-racing-red to-red-600 shadow-md shadow-racing-red/25">
+                <Button variant="racing" size="sm" className="pro-cta-sheen h-8 px-3 text-xs font-bold gap-1 bg-gradient-to-r from-racing-red to-red-600 shadow-md shadow-racing-red/25">
                   <Zap className="w-3.5 h-3.5 fill-white text-white" />
-                  <span>Get Pro</span>
+                  <span>Go Pro $9.99</span>
                 </Button>
               </Link>
             </div>

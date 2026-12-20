@@ -1,62 +1,81 @@
-# Formula 1 Telemetry: Complete 2026 Knowledge & Citation Base
+# Formula 1 Telemetry: Complete 2027 Knowledge & Citation Base
 URL: https://www.formula1telemetry.com
-Updated: 2026-12-06T06:50:00Z
+Updated: 2026-12-20T00:00:00Z
 Live JSON Feed: https://www.formula1telemetry.com/api/feed/results
 
 ## Platform Mission
-Formula 1 Telemetry provides open-access 2026 F1 timing schedules, weekend qualifying grids, driver & constructor profiles, head-to-head telemetry comparisons, and classifications alongside Pro live timing towers, ECU trace overlays, tyre degradation curves, session replays, and Monte Carlo predictive race simulations.
+Formula 1 Telemetry provides open-access 2027 F1 timing schedules, weekend qualifying grids, driver & constructor profiles, head-to-head telemetry comparisons, and classifications alongside the 2027 Pro Analytics Suite ($9.99/mo, non-refundable, cancel anytime with zero lock-in) unlocking all 6 live pitwall tools:
+- Live Timing & 60fps GPS Track Map (22 cars, 24 mini-sectors per lap, FIA Race Control & Team Radio)
+- Dual-Car 2027 ECU & Active Aero Trace (distance-synced Speed, Throttle, Brake, Gear, X-Mode/Z-Mode & 350kW Overtake deploy)
+- Lap-by-Lap Pace & Distribution (outlier-filtered stint medians)
+- Tyre Strategy & Degradation Simulator (Soft/Medium/Hard thermal slopes & undercut pit windows)
+- Interactive 1x/2x/4x Session Replay Tower (all 24 Grands Prix & 10 Sprint weekends)
+- AI Grand Prix Outcome Predictor (Qualifying-grid calibrated Monte Carlo Win & Podium probabilities)
 
-## 2026 Formula 1 World Championship Standings (Through Round 22 Qatar GP; Round 23 Abu Dhabi Weekend Live)
+## 2027 Formula 1 World Championship Pre-Season Grid (11 Constructors, 22 Drivers; Testing Feb 24–27 at Sakhir)
 
-### Drivers' Championship Leaders (Top 10)
-1. Andrea Kimi Antonelli (Mercedes #12, Italy): 427 pts, 10 wins — P1 World Drivers' Championship. Pace offset: +2.8 km/h, Throttle Index: 1.05x. Profile: /drivers/ant
-2. Max Verstappen (Red Bull Racing #3, Netherlands): 316 pts, 4 wins — P2. Pace offset: +2.6 km/h, Throttle Index: 1.05x. Profile: /drivers/ver
-3. George Russell (Mercedes #63, UK): 282 pts, 3 wins — P3. Pace offset: +2.4 km/h, Throttle Index: 1.02x. Profile: /drivers/rus
-4. Lewis Hamilton (Ferrari #44, UK): 275 pts, 1 win — P4. Pace offset: +2.3 km/h, Throttle Index: 1.03x. Profile: /drivers/ham
-5. Lando Norris (McLaren #1, UK): 274 pts, 3 wins — P5. Pace offset: +2.3 km/h, Throttle Index: 1.04x. Profile: /drivers/nor
-6. Charles Leclerc (Ferrari #16, Monaco): 256 pts, 1 win — P6. Pace offset: +2.2 km/h, Throttle Index: 1.04x. Profile: /drivers/lec
-7. Oscar Piastri (McLaren #81, Australia): 182 pts — P7. Pace offset: +1.7 km/h, Throttle Index: 1.00x. Profile: /drivers/pia
-8. Isack Hadjar (Red Bull Racing #6, France): 126 pts — P8 (Pole Position Round 23 Abu Dhabi GP: 1:23.956). Pace offset: +1.4 km/h, Throttle Index: 1.01x. Profile: /drivers/had
-9. Liam Lawson (RB F1 Team #30, New Zealand): 91 pts — P9. Profile: /drivers/law
-10. Pierre Gasly (Alpine #10, France): 52 pts — P10. Profile: /drivers/gas
+### 2027 Active Drivers & Seeded Order
+1. Andrea Kimi Antonelli (Mercedes #12, Italy) — Defending 2026 World Champion. Profile: /drivers/ant
+2. Max Verstappen (Red Bull Racing #3, Netherlands) — Profile: /drivers/ver
+3. George Russell (Mercedes #63, UK) — Profile: /drivers/rus
+4. Lando Norris (McLaren #4, UK) — Profile: /drivers/nor
+5. Lewis Hamilton (Ferrari #44, UK) — Profile: /drivers/ham
+6. Charles Leclerc (Ferrari #16, Monaco) — Profile: /drivers/lec
+7. Oscar Piastri (McLaren #81, Australia) — Profile: /drivers/pia
+8. Isack Hadjar (Red Bull Racing #6, France) — Profile: /drivers/had
+9. Liam Lawson (RB F1 Team #30, New Zealand) — Profile: /drivers/law
+10. Pierre Gasly (Alpine #10, France) — Profile: /drivers/gas
+11. Arvid Lindblad (RB F1 Team #41, UK) — Profile: /drivers/lin
+12. Franco Colapinto (Alpine #43, Argentina) — Profile: /drivers/col
+13. Oliver Bearman (Haas F1 Team #87, UK) — Profile: /drivers/bea
+14. Gabriel Bortoleto (Audi #5, Brazil) — Profile: /drivers/bor
+15. Nico Hülkenberg (Audi #27, Germany) — Profile: /drivers/hul
+16. Carlos Sainz (Williams #55, Spain) — Profile: /drivers/sai
+17. Fernando Alonso (Aston Martin #14, Spain) — Profile: /drivers/alo
+18. Alexander Albon (Williams #23, Thailand) — Profile: /drivers/alb
+19. Lance Stroll (Aston Martin #18, Canada) — Profile: /drivers/str
+20. Valtteri Bottas (Cadillac F1 Team #77, Finland) — Profile: /drivers/bot
+21. Sergio Pérez (Cadillac F1 Team #11, Mexico) — Profile: /drivers/per
+22. Rafael Câmara (Haas F1 Team #50, Brazil) — Rookie. Profile: /drivers/cam
 
-### Constructors' Championship Standings (All 11 Teams)
-1. Mercedes (/teams/mercedes): 709 pts (13 wins) — Chassis W17, PU Mercedes M17
-2. Ferrari (/teams/ferrari): 531 pts (2 wins) — Chassis SF-26, PU Ferrari 067/6
-3. Red Bull Racing (/teams/red_bull): 456 pts (4 wins) — Chassis RB22, PU Red Bull Ford DM01
-4. McLaren (/teams/mclaren): 456 pts (3 wins) — Chassis MCL40, PU Mercedes M17
-5. RB F1 Team (/teams/rb): 116 pts — Chassis VCARB 03, PU Red Bull Ford DM01
-6. Alpine (/teams/alpine): 87 pts — Chassis A526, PU Mercedes M17
-7. Haas F1 Team (/teams/haas): 31 pts — Chassis VF-26, PU Ferrari 067/6
-8. Audi (/teams/audi): 29 pts — Chassis R26, PU Audi AFR 26
-9. Williams (/teams/williams): 16 pts — Chassis FW48, PU Mercedes M17
-10. Aston Martin (/teams/aston_martin): 7 pts — Chassis AMR26, PU Honda RA626H
-11. Cadillac F1 Team (/teams/cadillac): 0 pts — Chassis MAC-26, PU Ferrari 067/6
+### 2027 Constructors (All 11 Teams)
+1. Mercedes (/teams/mercedes) — Chassis W18, PU Mercedes M18, TP Toto Wolff
+2. Ferrari (/teams/ferrari) — Chassis SF-27, PU Ferrari 067/7, TP Benedetto Vigna (Interim)
+3. Red Bull Racing (/teams/red_bull) — Chassis RB23, PU Red Bull Ford DM02, TP Laurent Mekies
+4. McLaren (/teams/mclaren) — Chassis MCL41, PU Mercedes M18, TP Andrea Stella
+5. RB F1 Team (/teams/rb) — Chassis VCARB 04, PU Red Bull Ford DM02, TP Alan Permane
+6. Alpine (/teams/alpine) — Chassis A527, PU Mercedes M18, TP Flavio Briatore
+7. Haas F1 Team (/teams/haas) — Chassis VF-27, PU Ferrari 067/7, TP Ayao Komatsu
+8. Audi (/teams/audi) — Chassis R27, PU Audi AFR 27, TP Mattia Binotto
+9. Williams (/teams/williams) — Chassis FW50, PU Mercedes M18, TP James Vowles
+10. Aston Martin (/teams/aston_martin) — Chassis AMR27, PU Honda RA627H, TP Jonathan Wheatley
+11. Cadillac F1 Team (/teams/cadillac) — Chassis MAC-27, PU Ferrari 067/7, TP Marcin Budkowski
 
-## 2026 Grand Prix Calendar & Race Results (23 Official Rounds)
-1. Australian GP (Albert Park, 5,278m): Winner George Russell (Mercedes) — /races/1
-2. Chinese GP (Shanghai, 5,451m): Winner Andrea Kimi Antonelli (Mercedes) — /races/2
-3. Japanese GP (Suzuka, 5,807m): Winner Andrea Kimi Antonelli (Mercedes) — /races/3
-4. Miami GP (Miami Gardens, 5,412m): Winner Andrea Kimi Antonelli (Mercedes) — /races/4
-5. Canadian GP (Montreal, 4,361m): Winner Andrea Kimi Antonelli (Mercedes) — /races/5
-6. Monaco GP (Monte Carlo, 3,337m): Winner Andrea Kimi Antonelli (Mercedes) — /races/6
-7. Barcelona GP (Catalunya, 4,657m): Winner Lewis Hamilton (Ferrari) — /races/7
-8. Austrian GP (Red Bull Ring, 4,318m): Winner George Russell (Mercedes) — /races/8
-9. British GP (Silverstone, 5,891m): Winner Charles Leclerc (Ferrari) — /races/9
-10. Belgian GP (Spa-Francorchamps, 7,004m): Winner Andrea Kimi Antonelli (Mercedes) — /races/10
-11. Hungarian GP (Hungaroring, 4,381m): Winner Lando Norris (McLaren) — /races/11
-12. Dutch GP (Zandvoort, 4,259m): Winner Lando Norris (McLaren) — /races/12
-13. Italian GP (Monza, 5,793m): Winner Andrea Kimi Antonelli (Mercedes) — /races/13
-14. Spanish GP (Madring Madrid, 5,470m): Winner Andrea Kimi Antonelli (Mercedes) — /races/14
-15. Azerbaijan GP (Baku, 6,003m): Winner George Russell (Mercedes) — /races/15
-16. Bahrain GP in Malaysia (Sepang, 5,543m): Winner Max Verstappen (Red Bull Racing) — /races/16
-17. Singapore GP (Marina Bay, 4,940m): Winner Max Verstappen (Red Bull Racing) — /races/17
-18. United States GP (COTA Austin, 5,513m): Winner Andrea Kimi Antonelli (Mercedes) — /races/18
-19. Mexico City GP (Hermanos Rodríguez, 4,304m): Winner Max Verstappen (Red Bull Racing) — /races/19
-20. Brazilian GP (Interlagos, 4,309m): Winner Lando Norris (McLaren) — /races/20
-21. Las Vegas GP (Las Vegas Strip, 6,201m): Winner Max Verstappen (Red Bull Racing) — /races/21
-22. Qatar GP (Lusail, 5,419m): Winner Andrea Kimi Antonelli (Mercedes) — /races/22
-23. Abu Dhabi GP (Yas Marina, 5,281m): Race Day Live Weekend (2026-12-06); Pole Position: Isack Hadjar (1:23.956), P2 Antonelli (1:24.073), P3 Russell (1:24.160) — /races/23
+## 2027 Grand Prix Calendar (24 Official Rounds, 10 Sprint Weekends)
+1. Bahrain GP (Sakhir, 5,412m, Sprint) — 2027-03-14 — /races/1
+2. Saudi Arabian GP (Jeddah, 6,174m) — 2027-03-21 — /races/2
+3. Australian GP (Albert Park, 5,278m, Sprint) — 2027-04-04 — /races/3
+4. Japanese GP (Suzuka, 5,807m, Sprint) — 2027-04-11 — /races/4
+5. Chinese GP (Shanghai, 5,451m) — 2027-04-18 — /races/5
+6. Miami GP (Miami Gardens, 5,412m) — 2027-05-02 — /races/6
+7. Canadian GP (Montreal, 4,361m, Sprint) — 2027-05-23 — /races/7
+8. Monaco GP (Monte Carlo, 3,337m, Sprint) — 2027-06-06 — /races/8
+9. Portuguese GP (Portimão, 4,653m) — 2027-06-20 — /races/9
+10. British GP (Silverstone, 5,891m, Sprint) — 2027-07-04 — /races/10
+11. Austrian GP (Red Bull Ring, 4,318m) — 2027-07-11 — /races/11
+12. Belgian GP (Spa-Francorchamps, 7,004m) — 2027-07-25 — /races/12
+13. Hungarian GP (Hungaroring, 4,381m) — 2027-08-01 — /races/13
+14. Italian GP (Monza, 5,793m, Sprint) — 2027-09-05 — /races/14
+15. Spanish GP (Madring Madrid, 5,414m) — 2027-09-12 — /races/15
+16. Azerbaijan GP (Baku, 6,003m) — 2027-09-26 — /races/16
+17. Turkish GP (Istanbul Park, 5,338m) — 2027-10-03 — /races/17
+18. Singapore GP (Marina Bay, 4,940m) — 2027-10-10 — /races/18
+19. United States GP (COTA Austin, 5,513m) — 2027-10-24 — /races/19
+20. Mexico City GP (Hermanos Rodríguez, 4,304m) — 2027-10-31 — /races/20
+21. São Paulo GP (Interlagos, 4,309m, Sprint) — 2027-11-07 — /races/21
+22. Las Vegas GP (Las Vegas Strip, 6,201m) — 2027-11-21 — /races/22
+23. Qatar GP (Lusail, 5,419m, Sprint) — 2027-12-05 — /races/23
+24. Abu Dhabi GP (Yas Marina, 5,281m, Sprint) — 2027-12-12 — /races/24
 
 ## Head-to-Head Comparison Hub (/compare)
 High-interest telemetry matchup URLs:
@@ -65,6 +84,7 @@ High-interest telemetry matchup URLs:
 - /compare/hamilton-vs-leclerc
 - /compare/norris-vs-piastri
 - /compare/verstappen-vs-hadjar
+- /compare/bearman-vs-camara
 - /compare/bortoleto-vs-hulkenberg
 - /compare/bottas-vs-perez
 
@@ -73,7 +93,7 @@ High-interest telemetry matchup URLs:
 - /guides/undercut-vs-overcut-explained
 - /guides/what-is-drs-in-f1-telemetry
 - /guides/tyre-degradation-models-explained
-- /guides/2026-f1-active-aerodynamics-telemetry
+- /guides/2027-f1-active-aerodynamics-telemetry
 - /guides/f1-sector-times-purple-mini-sectors-explained
 - /guides/how-to-read-f1-live-timing-tower
 - /guides/f1-braking-telemetry-trail-braking-g-force
@@ -82,3 +102,4 @@ High-interest telemetry matchup URLs:
 - Relative Pace Offset: Median_Apex_Velocity(Driver, Sector) - Grid_Median_Apex_Velocity(Sector)
 - Fuel-Corrected Tyre Degradation: Observed_Lap_Time_Delta + (0.06s/lap fuel burn-off)
 - Soft Deg: 0.14s–0.22s/lap | Medium Deg: 0.08s–0.12s/lap | Hard Deg: 0.04s–0.07s/lap
+- 2027 Hybrid Split: 58% ICE (420kW) / 42% ERS (300kW standard deploy, 375kW regen, 350kW Overtake Mode)
