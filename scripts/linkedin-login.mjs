@@ -10,6 +10,11 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  filterLinkedInStorageState,
+  launchPlaywrightBrowser,
+  resolvePlaywrightProxy,
+} from "./post-to-linkedin.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -30,11 +35,7 @@ async function main() {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
 
-  const browser = await chromium.launch({
-    headless: false,
-    slowMo: 100,
-    args: ["--disable-blink-features=AutomationControlled"],
-  });
+  const browser = await launchPlaywrightBrowser(chromium, false, resolvePlaywrightProxy());
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
     locale: "en-US",
@@ -81,23 +82,14 @@ async function main() {
   await browser.close();
 
   // Strip third-party ad-tracker cookies to keep LINKEDIN_AUTH_JSON small and clean for GitHub Secrets
-  const linkedinCookies = (rawState.cookies || []).filter((c) =>
-    c.domain?.includes("linkedin.com")
-  );
-  const linkedinOrigins = (rawState.origins || []).filter((o) =>
-    o.origin?.includes("linkedin.com")
-  );
-  const compactState = {
-    cookies: linkedinCookies,
-    origins: linkedinOrigins,
-  };
+  const compactState = filterLinkedInStorageState(rawState);
   fs.writeFileSync(AUTH_FILE, JSON.stringify(compactState));
 
-  const liAtCookie = linkedinCookies.find((c) => c.name === "li_at");
+  const liAtCookie = compactState.cookies.find((c) => c.name === "li_at");
   if (!liAtCookie) {
     console.warn("\n⚠️  Warning: `li_at` session cookie was not found! Login may not have completed.");
   } else {
-    console.log(`\n✅ Saved LinkedIn browser session (${linkedinCookies.length} LinkedIn cookies) to ${AUTH_FILE}`);
+    console.log(`\n✅ Saved LinkedIn browser session (${compactState.cookies.length} LinkedIn cookies) to ${AUTH_FILE}`);
   }
   console.log("Copy its entire JSON contents into GitHub Secret: LINKEDIN_AUTH_JSON");
   console.log("(Tip: single-line or base64-encoded JSON also works in LINKEDIN_AUTH_JSON, or you can set LINKEDIN_LI_AT to the li_at cookie value.)\n");

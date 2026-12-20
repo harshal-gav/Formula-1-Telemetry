@@ -23,7 +23,7 @@ on:
 
 jobs:
   post-to-linkedin:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.LINKEDIN_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
 
     steps:
@@ -63,11 +63,18 @@ jobs:
           LINKEDIN_LI_AT: ${{ secrets.LINKEDIN_LI_AT }}
           LINKEDIN_COMPANY_URL: ${{ secrets.LINKEDIN_COMPANY_URL }}
           LINKEDIN_COMPANY_ORG_IDS: ${{ secrets.LINKEDIN_COMPANY_ORG_IDS }}
+          LINKEDIN_PROXY_SERVER: ${{ secrets.LINKEDIN_PROXY_SERVER }}
+          LINKEDIN_PROXY_USERNAME: ${{ secrets.LINKEDIN_PROXY_USERNAME }}
+          LINKEDIN_PROXY_PASSWORD: ${{ secrets.LINKEDIN_PROXY_PASSWORD }}
+          LINKEDIN_TIMEZONE: ${{ vars.LINKEDIN_TIMEZONE }}
+          LINKEDIN_USER_AGENT: ${{ vars.LINKEDIN_USER_AGENT }}
           DRY_RUN: ${{ inputs.dry_run || false }}
           LINKEDIN_TARGET: ${{ inputs.target || vars.LINKEDIN_TARGET || 'all' }}
         run: |
           if [ "$DRY_RUN" = "true" ]; then
             node scripts/post-to-linkedin.mjs --dry-run
+          elif [ "$LINKEDIN_TARGET" != "personal" ] && { [ -n "$LINKEDIN_AUTH_JSON" ] || [ -n "$LINKEDIN_AUTH_DATA" ] || [ -n "$LINKEDIN_LI_AT" ]; } && command -v xvfb-run >/dev/null 2>&1; then
+            HEADED=true xvfb-run -a --server-args="-screen 0 1280x800x24" node scripts/post-to-linkedin.mjs
           else
             node scripts/post-to-linkedin.mjs
           fi

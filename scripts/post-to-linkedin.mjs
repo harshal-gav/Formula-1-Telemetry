@@ -709,44 +709,80 @@ function hasPlaywrightAuthConfigured() {
   return Boolean(envAuth.trim() || envLiAt.trim() || fs.existsSync(localAuthPath));
 }
 
-function normalizeCookieSameSite(cookie) {
-  if (!cookie || typeof cookie !== "object" || cookie.sameSite === undefined) {
+function filterLinkedInStorageState(state) {
+  const cookies = Array.isArray(state?.cookies)
+    ? state.cookies.filter(
+        (c) => typeof c?.domain === "string" && c.domain.toLowerCase().includes("linkedin.com")
+      )
+    : [];
+  const origins = Array.isArray(state?.origins)
+    ? state.origins.filter(
+        (o) => typeof o?.origin === "string" && o.origin.toLowerCase().includes("linkedin.com")
+      )
+    : [];
+  return { cookies, origins };
+}
+
+function normalizeCookie(cookie) {
+  if (!cookie || typeof cookie !== "object") {
     return cookie;
   }
-  const lower = String(cookie.sameSite).trim().toLowerCase();
-  let sameSite = cookie.sameSite;
-  if (lower === "strict") sameSite = "Strict";
-  else if (lower === "lax" || lower === "unspecified") sameSite = "Lax";
-  else if (lower === "none" || lower === "no_restriction") sameSite = "None";
-  return sameSite === cookie.sameSite ? cookie : { ...cookie, sameSite };
+  const normalized = { ...cookie };
+  if (normalized.sameSite !== undefined) {
+    const lower = String(normalized.sameSite).trim().toLowerCase();
+    if (lower === "strict") normalized.sameSite = "Strict";
+    else if (lower === "lax" || lower === "unspecified") normalized.sameSite = "Lax";
+    else if (lower === "none" || lower === "no_restriction") normalized.sameSite = "None";
+  }
+  if (normalized.expires === undefined && typeof normalized.expirationDate === "number") {
+    normalized.expires = normalized.expirationDate;
+  }
+  if ("expirationDate" in normalized) {
+    delete normalized.expirationDate;
+  }
+  if (!normalized.path) {
+    normalized.path = "/";
+  }
+  return normalized;
 }
 
 function parseAuthStorageState(rawAuth) {
   const trimmed = rawAuth.trim();
   const tryParse = (text) => {
-    const parsed = JSON.parse(text);
+    const parsedRaw = JSON.parse(text);
+    const parsed = Array.isArray(parsedRaw) ? { cookies: parsedRaw, origins: [] } : parsedRaw;
     if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.cookies)) {
       throw new Error("Storage state JSON must contain a cookies array");
     }
-    const normalizedCookies = parsed.cookies.map(normalizeCookieSameSite);
-    const liAtCookies = normalizedCookies.filter(
-      (c) => c?.name === "li_at" && c?.value && typeof c.domain === "string" && c.domain.includes("linkedin.com")
-    );
+    const normalized = filterLinkedInStorageState({
+      cookies: parsed.cookies.map(normalizeCookie),
+      origins: parsed.origins,
+    });
+    const liAtCookies = normalized.cookies.filter((c) => {
+      const val = typeof c?.value === "string" ? c.value.trim() : "";
+      return (
+        c?.name === "li_at" &&
+        val.length > 0 &&
+        !/^"?delete me"?$/i.test(val) &&
+        typeof c.domain === "string" &&
+        c.domain.toLowerCase().includes("linkedin.com")
+      );
+    });
     if (liAtCookies.length === 0) {
-      throw new Error("Auth storage state JSON does not contain a LinkedIn `li_at` cookie.");
+      throw new Error("Auth storage state JSON does not contain an active LinkedIn `li_at` cookie.");
     }
     const nowSec = Date.now() / 1000;
     const activeLiAt = liAtCookies.some((c) => !c.expires || c.expires <= 0 || c.expires > nowSec);
     if (!activeLiAt) {
       throw new Error("LinkedIn `li_at` cookie inside storage state is expired.");
     }
-    return { ...parsed, cookies: normalizedCookies };
+    return normalized;
   };
 
   try {
     return tryParse(trimmed);
   } catch (jsonErr) {
-    if (!trimmed.startsWith("{")) {
+    if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) {
       try {
         const decoded = Buffer.from(trimmed, "base64").toString("utf8");
         return tryParse(decoded);
@@ -760,6 +796,9 @@ function parseAuthStorageState(rawAuth) {
 
 function buildStorageStateFromLiAt(liAtToken) {
   const cleaned = liAtToken.trim().replace(/^li_at=/i, "").replace(/^["']|["']$/g, "");
+  if (!cleaned || /^delete me$/i.test(cleaned)) {
+    throw new Error("LINKEDIN_LI_AT is empty or invalid.");
+  }
   const expires = Math.floor(Date.now() / 1000) + 365 * 24 * 60 * 60;
   return {
     cookies: [
@@ -780,30 +819,96 @@ function buildStorageStateFromLiAt(liAtToken) {
 
 function hydrateAuthSession() {
   const { envAuth, envLiAt, localAuthPath } = getRawPlaywrightAuthConfig();
-  const dataDir = path.dirname(localAuthPath);
-  if (!fs.existsSync(dataDir)) {
-    fs.mkdirSync(dataDir, { recursive: true });
+
+  if (process.env.LINKEDIN_AUTH_JSON?.trim()) {
+    return {
+      storageState: parseAuthStorageState(envAuth),
+      sourceLabel: "LINKEDIN_AUTH_JSON",
+      persistPath: null,
+    };
   }
 
-  if (envAuth.trim()) {
-    const parsed = parseAuthStorageState(envAuth);
-    fs.writeFileSync(localAuthPath, JSON.stringify(parsed));
-    return localAuthPath;
+  if (process.env.LINKEDIN_AUTH_DATA?.trim()) {
+    return {
+      storageState: parseAuthStorageState(envAuth),
+      sourceLabel: "LINKEDIN_AUTH_DATA",
+      persistPath: null,
+    };
   }
 
   if (envLiAt.trim()) {
-    const state = buildStorageStateFromLiAt(envLiAt);
-    fs.writeFileSync(localAuthPath, JSON.stringify(state));
-    return localAuthPath;
+    return {
+      storageState: buildStorageStateFromLiAt(envLiAt),
+      sourceLabel: "LINKEDIN_LI_AT",
+      persistPath: null,
+    };
   }
 
   if (!fs.existsSync(localAuthPath)) {
     return null;
   }
 
-  // Validate existing local auth file (e.g. copied from data/linkedin-auth.json)
-  parseAuthStorageState(fs.readFileSync(localAuthPath, "utf8"));
-  return localAuthPath;
+  return {
+    storageState: parseAuthStorageState(fs.readFileSync(localAuthPath, "utf8")),
+    sourceLabel: "data/linkedin-auth.json",
+    persistPath: localAuthPath,
+  };
+}
+
+function isValidTimeZone(tz) {
+  if (!tz) return false;
+  try {
+    Intl.DateTimeFormat(undefined, { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function resolveTimezoneFromState(storageState) {
+  const envTz = process.env.LINKEDIN_TIMEZONE?.trim();
+  if (isValidTimeZone(envTz)) {
+    return envTz;
+  }
+  const tzCookie = (storageState?.cookies || []).find((c) => c?.name === "timezone" && c?.value);
+  const rawVal = tzCookie ? String(tzCookie.value).trim().replace(/^["']|["']$/g, "") : "";
+  return isValidTimeZone(rawVal) ? rawVal : undefined;
+}
+
+function resolvePlaywrightProxy() {
+  const server = (process.env.LINKEDIN_PROXY_SERVER || process.env.PLAYWRIGHT_PROXY_SERVER || "").trim();
+  if (!server) return undefined;
+  const username = (process.env.LINKEDIN_PROXY_USERNAME || process.env.PLAYWRIGHT_PROXY_USERNAME || "").trim();
+  const password = (process.env.LINKEDIN_PROXY_PASSWORD || process.env.PLAYWRIGHT_PROXY_PASSWORD || "").trim();
+  return {
+    server,
+    ...(username ? { username } : {}),
+    ...(password ? { password } : {}),
+  };
+}
+
+async function launchPlaywrightBrowser(chromium, isHeadless, proxy) {
+  const needsLinuxSandboxFlags = isHeadless || process.platform === "linux";
+  const baseOptions = {
+    headless: isHeadless,
+    slowMo: isHeadless ? 30 : 80,
+    ...(proxy ? { proxy } : {}),
+    args: [
+      "--disable-blink-features=AutomationControlled",
+      ...(needsLinuxSandboxFlags
+        ? ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage"]
+        : []),
+    ],
+  };
+
+  try {
+    return await chromium.launch({ ...baseOptions, channel: "chromium" });
+  } catch (err) {
+    console.warn(
+      `   ⚠️ Could not launch full Chromium channel (${err.message}); falling back to default Playwright Chromium.`
+    );
+    return await chromium.launch(baseOptions);
+  }
 }
 
 async function saveDebugScreenshot(page, label) {
@@ -822,10 +927,17 @@ async function saveDebugScreenshot(page, label) {
 }
 
 async function resolveStealthUserAgent(browser) {
+  const customUa = process.env.LINKEDIN_USER_AGENT?.trim();
+  if (customUa) return customUa;
+
   const probeContext = await browser.newContext();
   try {
     const probePage = await probeContext.newPage();
     const rawUa = await probePage.evaluate(() => navigator.userAgent);
+    // Keep Chromium's native User-Agent & Client Hints untouched when not running HeadlessChrome
+    if (!/HeadlessChrome\//i.test(rawUa)) {
+      return undefined;
+    }
     return rawUa.replace(/HeadlessChrome\//g, "Chrome/");
   } finally {
     await probeContext.close().catch(() => {});
@@ -857,6 +969,15 @@ async function assertLinkedInAuthenticated(page, contextLabel, options = {}) {
     if (options.feedAuthenticated) {
       throw new Error(
         `LinkedIn authenticated on /feed/ but redirected ${contextLabel} admin route to login (${currentUrl}). LinkedIn frequently blocks Company Page /admin/ access from cloud/datacenter IPs (like GitHub Actions) even with a valid session, or the logged-in account is not an Admin of this page. Post locally (\`npm run linkedin:post -- --company-only\`), use a self-hosted runner, or enable Community Management API (w_organization_social).`
+      );
+    }
+    const isCi = options.isCi ?? Boolean(process.env.GITHUB_ACTIONS || process.env.CI);
+    if (isCi) {
+      const reasonHint = options.liAtCleared
+        ? "LinkedIn's edge cleared `li_at` (`delete me`) and redirected to login"
+        : "LinkedIn redirected to login";
+      throw new Error(
+        `${reasonHint} on ${contextLabel} (${currentUrl}). On GitHub Actions hosted runners, this happens either because LINKEDIN_AUTH_JSON is stale/revoked OR because LinkedIn rejects browser session cookies from cloud/datacenter IPs (Azure). Fix options: (1) enable Community Management API (\`w_organization_social\`) and run \`npm run linkedin:auth -- --org\`, (2) configure a \`self-hosted\` runner via repo var \`LINKEDIN_RUNNER\` or set \`LINKEDIN_PROXY_SERVER\`, or (3) refresh \`npm run linkedin:login\` and update \`LINKEDIN_AUTH_JSON\` / run \`npm run linkedin:post -- --company-only\` locally.`
       );
     }
     throw new Error(
@@ -1162,15 +1283,15 @@ async function postCompanyPagesWithPlaywright(postText, companyPages) {
     return { successCount: 0, failures: [] };
   }
 
-  let authFile;
+  let authSession;
   try {
-    authFile = hydrateAuthSession();
+    authSession = hydrateAuthSession();
   } catch (err) {
     console.error(`❌ ${err.message}`);
     return { successCount: 0, failures: [err.message] };
   }
 
-  if (!authFile) {
+  if (!authSession) {
     console.log("ℹ️  Skipping Playwright Company Page step: no LINKEDIN_AUTH_JSON, LINKEDIN_LI_AT, or data/linkedin-auth.json found.");
     return { successCount: 0, failures: [] };
   }
@@ -1186,24 +1307,30 @@ async function postCompanyPagesWithPlaywright(postText, companyPages) {
 
   const hasHeadedFlag = args.includes("--headed") || process.env.HEADED === "true";
   const isHeadless = !hasHeadedFlag;
-  const browser = await chromium.launch({
-    headless: isHeadless,
-    slowMo: isHeadless ? 30 : 80,
-    args: [
-      "--disable-blink-features=AutomationControlled",
-      ...(isHeadless ? ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage"] : []),
-    ],
-  });
+  const proxy = resolvePlaywrightProxy();
+  const timezoneId = resolveTimezoneFromState(authSession.storageState);
+  const liAtCookie = authSession.storageState.cookies.find((c) => c?.name === "li_at");
+  const liAtExpiresLabel =
+    liAtCookie?.expires && liAtCookie.expires > 0
+      ? new Date(liAtCookie.expires * 1000).toISOString()
+      : "session";
+
+  console.log(
+    `🔐 Playwright auth: ${authSession.sourceLabel} (${authSession.storageState.cookies.length} LinkedIn cookies, li_at expires: ${liAtExpiresLabel}${timezoneId ? `, timezone: ${timezoneId}` : ""}${proxy ? ", proxy: enabled" : ""}, mode: ${isHeadless ? "headless" : "headed"})`
+  );
+
+  const browser = await launchPlaywrightBrowser(chromium, isHeadless, proxy);
 
   let successCount = 0;
   const failures = [];
   try {
     const stealthUa = await resolveStealthUserAgent(browser);
     const context = await browser.newContext({
-      storageState: authFile,
+      storageState: authSession.storageState,
       viewport: { width: 1280, height: 800 },
       locale: "en-US",
-      userAgent: stealthUa,
+      ...(timezoneId ? { timezoneId } : {}),
+      ...(stealthUa ? { userAgent: stealthUa } : {}),
     });
     await context.addInitScript(() => {
       Object.defineProperty(navigator, "webdriver", { get: () => undefined });
@@ -1214,7 +1341,13 @@ async function postCompanyPagesWithPlaywright(postText, companyPages) {
     let feedAuthenticated = false;
     try {
       await page.goto("https://www.linkedin.com/feed/", { waitUntil: "domcontentloaded", timeout: 30000 });
-      await assertLinkedInAuthenticated(page, "LinkedIn Feed");
+      const activeCookies = await context.cookies("https://www.linkedin.com").catch(() => []);
+      const liAtStillPresent = activeCookies.some(
+        (c) => c?.name === "li_at" && c?.value && !/^"?delete me"?$/i.test(c.value.trim())
+      );
+      await assertLinkedInAuthenticated(page, "LinkedIn Feed", {
+        liAtCleared: !liAtStillPresent,
+      });
       feedAuthenticated = true;
     } catch (err) {
       console.error(`❌ ${err.message}`);
@@ -1251,7 +1384,10 @@ async function postCompanyPagesWithPlaywright(postText, companyPages) {
       }
     }
 
-    await context.storageState({ path: authFile }).catch(() => {});
+    if (authSession.persistPath && successCount > 0) {
+      const updatedState = filterLinkedInStorageState(await context.storageState());
+      fs.writeFileSync(authSession.persistPath, JSON.stringify(updatedState));
+    }
   } finally {
     await browser.close().catch(() => {});
   }
@@ -1309,7 +1445,10 @@ async function main() {
       if (hasAuthJson && companyPages.length > 0) {
         let sessionStatus = "PRESENT";
         try {
-          hydrateAuthSession();
+          const session = hydrateAuthSession();
+          if (session) {
+            sessionStatus = `PRESENT via ${session.sourceLabel}`;
+          }
         } catch (err) {
           sessionStatus = `INVALID/EXPIRED (${err.message})`;
         }
@@ -1421,11 +1560,17 @@ async function main() {
 export {
   assertLinkedInAuthenticated,
   buildStorageStateFromLiAt,
+  filterLinkedInStorageState,
+  hydrateAuthSession,
   isMissingOrganizationPermissionError,
+  launchPlaywrightBrowser,
   openCompanyPostComposer,
   parseAuthStorageState,
   publishInComposerModal,
   resolveCompanyPages,
+  resolvePlaywrightProxy,
+  resolveStealthUserAgent,
+  resolveTimezoneFromState,
   sanitizeForLinkedIn,
 };
 
