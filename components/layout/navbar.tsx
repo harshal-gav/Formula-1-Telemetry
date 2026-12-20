@@ -40,19 +40,19 @@ export function Navbar() {
   ];
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-zinc-800/80 bg-carbon-950/90 backdrop-blur-md">
-      <div className="max-w-7xl mx-auto flex h-16 items-center justify-between px-3 sm:px-6 lg:px-8 gap-2">
+    <header className="sticky top-0 z-50 w-full max-w-full border-b border-zinc-800/80 bg-carbon-950/90 backdrop-blur-md">
+      <div className="max-w-7xl mx-auto flex h-16 items-center justify-between px-3 sm:px-6 lg:px-8 gap-2 min-w-0">
         {/* Brand / Logo */}
-        <Link href="/" className="flex items-center gap-2 group shrink-0">
+        <Link href="/" className="flex items-center gap-2 group min-w-0">
           <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-racing-red to-red-800 flex items-center justify-center shadow-md shadow-racing-red/20 group-hover:scale-105 transition-transform shrink-0">
             <Activity className="w-4 h-4 text-white" />
           </div>
-          <div className="flex flex-col shrink-0">
-            <div className="flex items-center gap-1.5">
-              <span className="font-extrabold text-sm sm:text-base tracking-wider text-white">FORMULA 1</span>
-              <span className="text-racing-red font-mono font-bold text-xs">TELEMETRY</span>
+          <div className="flex flex-col min-w-0">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="font-extrabold text-sm sm:text-base tracking-wider text-white truncate">FORMULA 1</span>
+              <span className="text-racing-red font-mono font-bold text-xs shrink-0">TELEMETRY</span>
             </div>
-            <span className="text-[9px] sm:text-[10px] text-zinc-400 -mt-1 font-mono tracking-widest uppercase hidden xs:block">
+            <span className="text-[9px] sm:text-[10px] text-zinc-400 -mt-1 font-mono tracking-widest uppercase hidden sm:block">
               2027 Season Analytics
             </span>
           </div>
@@ -140,11 +140,11 @@ export function Navbar() {
         </div>
 
         {/* Mobile menu and Go Pro CTA */}
-        <div className="flex lg:hidden items-center gap-1.5">
+        <div className="flex lg:hidden items-center gap-1.5 shrink-0">
           {!isPro && (
             <Link href="/pricing" className="shrink-0">
-              <Button variant="racing" size="sm" className="h-7 px-2 text-[11px] font-bold gap-1">
-                <Zap className="w-3 h-3 fill-white" />
+              <Button variant="racing" size="sm" className="min-h-7 h-7 px-2 text-[11px] font-bold gap-1 whitespace-nowrap">
+                <Zap className="w-3 h-3 fill-white shrink-0" />
                 <span>Pro $9.99</span>
               </Button>
             </Link>
@@ -154,7 +154,7 @@ export function Navbar() {
             variant="ghost"
             size="icon"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="text-zinc-300 h-8 w-8"
+            className="text-zinc-300 h-8 w-8 shrink-0"
             aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}

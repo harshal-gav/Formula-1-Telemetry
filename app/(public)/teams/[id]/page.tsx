@@ -127,7 +127,7 @@ export default async function TeamDetailPage({
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbsSchema) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }} />
 
-      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10 w-full">
+      <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8 sm:space-y-10 overflow-x-hidden">
         <div className="flex items-center justify-between">
           <Link href="/teams" className="inline-flex items-center gap-1.5 text-xs font-mono text-zinc-400 hover:text-white">
             <ArrowLeft className="w-3.5 h-3.5" />
@@ -142,10 +142,10 @@ export default async function TeamDetailPage({
           </nav>
         </div>
 
-        <header className="p-6 sm:p-8 rounded-2xl bg-carbon-900 border border-zinc-800 shadow-2xl relative overflow-hidden space-y-4">
+        <header className="p-5 sm:p-8 rounded-2xl bg-carbon-900 border border-zinc-800 shadow-2xl relative overflow-hidden space-y-4">
           <div className="absolute top-0 left-0 w-2 h-full" style={{ backgroundColor: team.color }} />
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Badge variant="racing" className="text-xs font-mono">{team.chassis}</Badge>
               <Badge variant="outline" className="text-xs font-mono text-amber-400 border-amber-500/40">
                 P{rank} • {points} PTS
@@ -154,7 +154,7 @@ export default async function TeamDetailPage({
             <span className="text-xs font-mono text-zinc-400">{team.base}</span>
           </div>
 
-          <h1 className="text-3xl sm:text-5xl font-black text-white uppercase tracking-tight">
+          <h1 className="text-2xl sm:text-5xl font-black text-white uppercase tracking-tight break-words">
             {team.fullName}
           </h1>
 
@@ -227,10 +227,13 @@ export default async function TeamDetailPage({
           </div>
           {teamDrivers.length >= 2 && (
             <div className="pt-1">
-              <Link href={`/compare/${teamDrivers[0].code.toLowerCase()}-vs-${teamDrivers[1].code.toLowerCase()}`}>
-                <Button variant="outline" size="sm" className="text-xs font-mono gap-1.5 text-racing-cyan border-cyan-500/40">
-                  <span>Compare {teamDrivers[0].name} vs {teamDrivers[1].name} Telemetry</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
+              <Link
+                href={`/compare/${teamDrivers[0].code.toLowerCase()}-vs-${teamDrivers[1].code.toLowerCase()}`}
+                className="block sm:inline-block w-full sm:w-auto max-w-full"
+              >
+                <Button variant="outline" size="sm" className="w-full sm:w-auto text-xs font-mono gap-1.5 text-racing-cyan border-cyan-500/40">
+                  <span className="min-w-0">Compare {teamDrivers[0].name} vs {teamDrivers[1].name} Telemetry</span>
+                  <ArrowRight className="w-3.5 h-3.5 shrink-0" />
                 </Button>
               </Link>
             </div>

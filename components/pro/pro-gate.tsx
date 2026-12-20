@@ -106,18 +106,18 @@ export function ProGate({
   return (
     <div className="w-full space-y-8">
       {/* 1. High-Converting 2027 Pro Upgrade Paywall Card */}
-      <div className="relative w-full rounded-2xl overflow-hidden border border-racing-red/50 bg-carbon-900/95 p-6 md:p-10 text-center pro-card-glow">
-        <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-96 h-96 bg-racing-red/15 rounded-full blur-3xl pointer-events-none" />
+      <div className="relative w-full rounded-2xl overflow-hidden border border-racing-red/50 bg-carbon-900/95 p-4 sm:p-6 md:p-10 text-center pro-card-glow">
+        <div className="absolute -top-32 left-1/2 -translate-x-1/2 w-64 sm:w-96 max-w-full h-64 sm:h-96 bg-racing-red/15 rounded-full blur-3xl pointer-events-none" />
 
         <div className="relative max-w-4xl mx-auto space-y-6">
-          <div className="inline-flex flex-wrap items-center justify-center gap-2 px-3.5 py-1.5 rounded-full bg-racing-red/15 border border-racing-red/40 text-xs font-mono text-white">
-            <Lock className="w-3.5 h-3.5 text-racing-red" />
+          <div className="inline-flex flex-wrap items-center justify-center gap-2 px-3 sm:px-3.5 py-1.5 rounded-full bg-racing-red/15 border border-racing-red/40 text-[11px] sm:text-xs font-mono text-white max-w-full">
+            <Lock className="w-3.5 h-3.5 text-racing-red shrink-0" />
             <span>{SEASON_YEAR} SEASON PRO PASS • ALL 6 PITWALL TOOLS INCLUDED</span>
           </div>
 
           <div className="space-y-2.5 max-w-2xl mx-auto">
             <div className="flex items-center justify-center gap-2 flex-wrap">
-              <h2 className="text-2xl sm:text-3xl font-black text-white tracking-tight">
+              <h2 className="text-xl sm:text-3xl font-black text-white tracking-tight break-words">
                 {resolvedTitle}
               </h2>
               <ProBadge />
@@ -185,7 +185,7 @@ export function ProGate({
             </Button>
 
             {!user && (
-              <Link href={`/login?redirect=${encodeURIComponent(pathname || "/pro")}`}>
+              <Link href={`/login?redirect=${encodeURIComponent(pathname || "/pro")}`} className="w-full sm:w-auto">
                 <Button variant="outline" size="lg" className="w-full sm:w-auto text-xs">
                   Existing subscriber? Sign In
                 </Button>
@@ -207,16 +207,16 @@ export function ProGate({
       </div>
 
       {/* 2. CRAWLABLE FREE PREVIEW */}
-      <section aria-label="Free Telemetry Preview" className="space-y-4 rounded-2xl border border-zinc-800/80 bg-carbon-900/60 p-6 md:p-8">
-        <div className="flex items-center justify-between border-b border-zinc-800/80 pb-3">
-          <div className="space-y-1">
+      <section aria-label="Free Telemetry Preview" className="space-y-4 rounded-2xl border border-zinc-800/80 bg-carbon-900/60 p-4 sm:p-6 md:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-zinc-800/80 pb-3">
+          <div className="space-y-1 min-w-0">
             <Badge variant="outline" className="text-xs font-mono">FREE {SEASON_YEAR} TELEMETRY SAMPLE</Badge>
-            <h3 className="text-lg font-bold text-white flex items-center gap-2">
-              <Activity className="w-4 h-4 text-racing-cyan" />
-              <span>{previewTitle}</span>
+            <h3 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+              <Activity className="w-4 h-4 text-racing-cyan shrink-0" />
+              <span className="min-w-0 break-words">{previewTitle}</span>
             </h3>
           </div>
-          <span className="text-xs font-mono text-zinc-500">PREVIEW DATA</span>
+          <span className="text-xs font-mono text-zinc-500 shrink-0">PREVIEW DATA</span>
         </div>
 
         <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
@@ -224,10 +224,10 @@ export function ProGate({
         </p>
 
         {/* Sample Telemetry Visual SVG */}
-        <div className="w-full h-48 sm:h-64 rounded-xl bg-carbon-950 border border-zinc-800/80 p-4 relative overflow-hidden flex flex-col justify-between">
-          <div className="flex justify-between items-center text-[11px] font-mono text-zinc-500">
+        <div className="w-full min-h-48 sm:h-64 rounded-xl bg-carbon-950 border border-zinc-800/80 p-3 sm:p-4 relative overflow-hidden flex flex-col justify-between gap-2">
+          <div className="flex flex-wrap justify-between items-center gap-2 text-[11px] font-mono text-zinc-500">
             <span>Speed Channel (km/h) vs Distance (m)</span>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <span className="flex items-center gap-1 text-racing-cyan font-bold">
                 <span className="w-2.5 h-2.5 rounded-full bg-racing-cyan inline-block" /> Antonelli (#12)
               </span>
@@ -264,7 +264,7 @@ export function ProGate({
             </svg>
           </div>
 
-          <div className="flex justify-between items-center text-[10px] font-mono text-zinc-500 border-t border-zinc-900 pt-1">
+          <div className="grid grid-cols-2 sm:flex sm:justify-between items-center gap-1.5 text-[10px] font-mono text-zinc-500 border-t border-zinc-900 pt-2">
             <span>0m (X-Mode Straight)</span>
             <span>300m (Turn 1 Apex: 82 km/h)</span>
             <span>600m (350kW Overtake Exit)</span>
@@ -274,7 +274,7 @@ export function ProGate({
 
         {/* Accessible Preview Data Table */}
         <div className="overflow-x-auto rounded-lg border border-zinc-800 bg-carbon-950">
-          <table className="w-full text-left font-mono text-xs">
+          <table className="w-full min-w-[460px] text-left font-mono text-xs">
             <caption className="sr-only">Free {SEASON_YEAR} Telemetry Trace Comparison Data Preview</caption>
             <thead className="bg-zinc-900 text-zinc-400 text-[11px] border-b border-zinc-800">
               <tr>

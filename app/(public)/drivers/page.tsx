@@ -100,7 +100,7 @@ export default async function DriversPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
       />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
+      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8 sm:space-y-10 overflow-x-hidden">
         {/* Breadcrumb nav */}
         <nav aria-label="Breadcrumb" className="text-xs font-mono text-zinc-500 flex items-center gap-2">
           <Link href="/" className="hover:text-zinc-300 transition-colors">Home</Link>
@@ -110,15 +110,15 @@ export default async function DriversPage() {
 
         {/* Page Header */}
         <header className="space-y-3">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Badge variant="racing" className="text-xs">DRIVER ROSTER</Badge>
             <span className="text-xs font-mono text-zinc-500">
               {SEASON_DRIVER_COUNT} CHAMPIONSHIP DRIVERS
             </span>
           </div>
-          <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight uppercase flex items-center gap-3">
-            <Users className="w-8 h-8 sm:w-10 h-10 text-racing-red" />
-            <span>{SEASON_YEAR} Formula 1 Championship Drivers</span>
+          <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight uppercase flex items-start sm:items-center gap-2.5 sm:gap-3 min-w-0">
+            <Users className="w-7 h-7 sm:w-10 sm:h-10 text-racing-red shrink-0 mt-0.5 sm:mt-0" />
+            <span className="min-w-0 break-words">{SEASON_YEAR} Formula 1 Championship Drivers</span>
           </h1>
 
           <QuickAnswer

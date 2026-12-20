@@ -162,7 +162,7 @@ export default async function CircuitDetailPage({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
       />
 
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10 w-full max-w-full overflow-hidden">
+      <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8 sm:space-y-10 overflow-x-hidden">
         {/* Navigation & Breadcrumbs */}
         <div className="flex items-center justify-between">
           <Link
@@ -182,7 +182,7 @@ export default async function CircuitDetailPage({
         </div>
 
         {/* Hero Header */}
-        <header className="p-6 sm:p-8 rounded-2xl bg-carbon-900 border border-zinc-800 shadow-2xl relative overflow-hidden space-y-4">
+        <header className="p-5 sm:p-8 rounded-2xl bg-carbon-900 border border-zinc-800 shadow-2xl relative overflow-hidden space-y-4">
           <div className="flex flex-wrap items-center gap-2.5">
             <Badge variant="racing" className="text-xs font-mono">
               {c.round > 0 ? `ROUND ${c.round} VENUE` : "HISTORICAL VENUE"}
@@ -191,7 +191,7 @@ export default async function CircuitDetailPage({
             <span className="text-xs font-mono text-zinc-400">{c.name}</span>
           </div>
 
-          <h1 className="text-3xl sm:text-5xl font-black text-white uppercase tracking-tight">
+          <h1 className="text-2xl sm:text-5xl font-black text-white uppercase tracking-tight break-words">
             {c.circuitName}
           </h1>
 
@@ -252,7 +252,7 @@ export default async function CircuitDetailPage({
         </section>
 
         {/* 200+ WORDS DATA-DERIVED PROSE ARTICLE */}
-        <article className="p-6 sm:p-8 rounded-2xl bg-carbon-900/60 border border-zinc-800 space-y-6 text-zinc-300 leading-relaxed text-sm">
+        <article className="p-5 sm:p-8 rounded-2xl bg-carbon-900/60 border border-zinc-800 space-y-6 text-zinc-300 leading-relaxed text-sm">
           <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
             <Activity className="w-5 h-5 text-racing-red" />
             <span>Circuit Geometry &amp; Aerodynamic Setup Demands</span>
@@ -275,10 +275,10 @@ export default async function CircuitDetailPage({
               <Shield className="w-4 h-4 text-emerald-400" />
               <span>Overtaking Rating: <strong>{c.overtakingDifficulty}</strong> ({c.drsZones} DRS zones)</span>
             </div>
-            <Link href={c.round > 0 ? `/races/${c.round}` : "/races"}>
-              <Button variant="racing" size="sm" className="text-xs font-mono gap-1.5">
-                <span>{c.round > 0 ? `View ${c.name} Results & Trace` : `View ${SEASON_YEAR} Calendar`}</span>
-                <ArrowLeft className="w-3.5 h-3.5 rotate-180" />
+            <Link href={c.round > 0 ? `/races/${c.round}` : "/races"} className="w-full sm:w-auto max-w-full">
+              <Button variant="racing" size="sm" className="w-full sm:w-auto text-xs font-mono gap-1.5">
+                <span className="min-w-0">{c.round > 0 ? `View ${c.name} Results & Trace` : `View ${SEASON_YEAR} Calendar`}</span>
+                <ArrowLeft className="w-3.5 h-3.5 rotate-180 shrink-0" />
               </Button>
             </Link>
           </div>
@@ -368,8 +368,8 @@ export default async function CircuitDetailPage({
               View official session classifications, fastest lap telemetry benchmarks, and tyre degradation curves for this circuit.
             </p>
           </div>
-          <Link href={c.round > 0 ? `/races/${c.round}` : "/races"} className="shrink-0">
-            <Button variant="racing" size="sm" className="font-bold text-xs gap-1.5">
+          <Link href={c.round > 0 ? `/races/${c.round}` : "/races"} className="w-full sm:w-auto max-w-full shrink-0">
+            <Button variant="racing" size="sm" className="w-full sm:w-auto font-bold text-xs gap-1.5">
               <span>{c.round > 0 ? `View Round ${c.round} Race Page` : `Explore ${SEASON_YEAR} Calendar`}</span>
               <ArrowLeft className="w-3.5 h-3.5 rotate-180" />
             </Button>

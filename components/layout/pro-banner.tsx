@@ -115,15 +115,15 @@ export function ProBanner() {
   return (
     <aside
       aria-label="Latest Grand Prix & Pro Analytics Bar"
-      className="relative z-40 bg-gradient-to-r from-red-950/95 via-carbon-900 to-zinc-950 border-b border-racing-red/35 px-3 py-2 text-xs"
+      className="relative z-40 w-full max-w-full overflow-x-hidden bg-gradient-to-r from-red-950/95 via-carbon-900 to-zinc-950 border-b border-racing-red/35 px-3 py-2 text-xs"
     >
-      <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 sm:gap-3 font-mono">
+      <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-2 sm:gap-3 font-mono min-w-0">
         {/* Left: Latest / Live Race quick jump */}
         {focusGP ? (
           <Link
             href={`/races/${focusGP.round}`}
             prefetch={false}
-            className="flex items-center gap-2 min-w-0 group hover:opacity-95 transition-opacity"
+            className="flex items-center gap-1.5 sm:gap-2 min-w-0 max-w-full group hover:opacity-95 transition-opacity"
           >
             <span
               className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider shrink-0 ${
@@ -177,7 +177,7 @@ export function ProBanner() {
         )}
 
         {/* Right: Pro Advanced Analytics Callout & Upgrade CTA */}
-        <div className="flex items-center gap-2 shrink-0 ml-auto">
+        <div className="flex items-center gap-2 shrink-0 ml-auto max-w-full">
           {!isPro && (
             <span className="hidden lg:inline text-[11px] text-zinc-200">
               {SEASON_YEAR} Pro Pass: 60fps Map • 350kW Overtake • Tyre Cliffs • AI Odds{" "}
@@ -188,7 +188,7 @@ export function ProBanner() {
           <Link
             href={isPro ? "/pro/live-timing" : "/pricing"}
             prefetch={false}
-            className="pro-cta-sheen inline-flex items-center gap-1 px-3 py-1 rounded bg-racing-red hover:bg-red-600 text-white font-bold text-[10px] sm:text-[11px] uppercase tracking-wider transition-all shadow-sm shadow-racing-red/40 hover:scale-[1.02]"
+            className="pro-cta-sheen inline-flex items-center gap-1 px-2.5 sm:px-3 py-1 rounded bg-racing-red hover:bg-red-600 text-white font-bold text-[10px] sm:text-[11px] uppercase tracking-wider transition-all shadow-sm shadow-racing-red/40 hover:scale-[1.02] max-w-full"
           >
             <Zap className="w-3 h-3 fill-white shrink-0" />
             <span>

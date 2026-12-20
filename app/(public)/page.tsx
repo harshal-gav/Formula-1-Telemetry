@@ -179,7 +179,7 @@ export default async function LandingPage() {
         {/* 1. HERO SECTION */}
         <section className="relative overflow-hidden pt-12 pb-20 md:pt-20 md:pb-28 px-4 sm:px-6 lg:px-8 border-b border-zinc-800/60 w-full max-w-full">
           <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] max-w-full h-[300px] bg-racing-red/15 rounded-full blur-[120px] pointer-events-none" />
-          <div className="absolute top-10 right-10 w-72 h-72 bg-amber-500/10 rounded-full blur-[100px] pointer-events-none" />
+          <div className="hidden sm:block absolute top-10 right-10 w-72 h-72 bg-amber-500/10 rounded-full blur-[100px] pointer-events-none" />
 
           <div className="max-w-5xl mx-auto text-center space-y-6 relative">
             {/* Prominent Latest / Live Race Quick-Access Card at Top of Site (live-synced in browser) */}
@@ -197,15 +197,15 @@ export default async function LandingPage() {
               totalRounds={SEASON_TOTAL_ROUNDS}
             />
 
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-racing-red/15 border border-racing-red/40 text-xs font-mono text-white shadow-inner">
-              <span className="flex h-2 w-2 rounded-full bg-racing-red animate-pulse" />
+            <div className="inline-flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1.5 rounded-full bg-racing-red/15 border border-racing-red/40 text-[11px] sm:text-xs font-mono text-white shadow-inner max-w-full">
+              <span className="flex h-2 w-2 rounded-full bg-racing-red animate-pulse shrink-0" />
               <span>
                 {SEASON_YEAR} F1 SEASON • {SEASON_TOTAL_ROUNDS} RACES • {SEASON_SPRINT_ROUNDS} SPRINTS •{" "}
                 {SEASON_CONSTRUCTOR_COUNT} TEAMS • {SEASON_DRIVER_COUNT} DRIVERS
               </span>
             </div>
 
-            <h1 className="text-4xl sm:text-6xl md:text-7xl font-black tracking-tight text-white uppercase leading-[1.03]">
+            <h1 className="text-3xl sm:text-6xl md:text-7xl font-black tracking-tight text-white uppercase leading-[1.06] sm:leading-[1.03] break-words">
               Own The {SEASON_YEAR} F1 Pitwall <br />
               <span className="text-transparent bg-clip-text bg-gradient-to-r from-racing-red via-red-500 to-amber-400">
                 Live Telemetry &amp; Pro Strategy
@@ -218,15 +218,15 @@ export default async function LandingPage() {
 
             {/* Immediate High-Conversion CTA Strip */}
             <div className="flex flex-col sm:flex-row items-center justify-center gap-3 pt-1">
-              <div className="w-full sm:w-auto">
+              <div className="w-full sm:w-auto max-w-full">
                 <SubscribeButton
                   size="lg"
                   text={`Unlock ${SEASON_YEAR} Pro Pass — $9.99/mo`}
-                  className="sm:w-auto px-7 text-sm"
+                  className="sm:w-auto sm:px-7 text-xs sm:text-sm"
                 />
               </div>
-              <Link href={focusGP ? `/races/${focusGP.round}` : "/races"} className="w-full sm:w-auto">
-                <Button variant="outline" size="lg" className="w-full sm:w-auto text-sm">
+              <Link href={focusGP ? `/races/${focusGP.round}` : "/races"} className="w-full sm:w-auto max-w-full">
+                <Button variant="outline" size="lg" className="w-full sm:w-auto text-xs sm:text-sm">
                   {focusGP ? `Explore ${focusGP.name}` : `Explore ${SEASON_YEAR} Calendar`}
                 </Button>
               </Link>
@@ -489,11 +489,11 @@ export default async function LandingPage() {
               Start analyzing live F1 speed traps, X-Mode aerodynamics, 350kW Overtake timing, and tyre stint windows for $9.99/mo. Cancel anytime.
             </p>
             <div className="pt-2 flex flex-col items-center gap-2">
-              <div className="w-full sm:w-auto">
+              <div className="w-full sm:w-auto max-w-full">
                 <SubscribeButton
                   size="lg"
                   text={`Start ${SEASON_YEAR} Pro Monthly ($9.99/mo)`}
-                  className="sm:w-auto px-8"
+                  className="sm:w-auto sm:px-8 text-xs sm:text-sm"
                 />
               </div>
               <span className="text-[11px] font-mono text-zinc-400">

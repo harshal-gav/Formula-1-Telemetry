@@ -117,7 +117,7 @@ export function LiveFocusBanner({
   return (
     <>
       {focusGP && (
-        <div className="max-w-4xl mx-auto p-3.5 sm:p-4 rounded-xl bg-carbon-900/95 border border-racing-red/40 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left">
+        <div className="w-full max-w-4xl mx-auto p-3.5 sm:p-4 rounded-xl bg-carbon-900/95 border border-racing-red/40 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-left overflow-hidden">
           <div className="space-y-1 min-w-0">
             <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono">
               <Badge
@@ -134,33 +134,33 @@ export function LiveFocusBanner({
                 ROUND {focusGP.round} OF {totalRounds} • {focusGP.circuitName}
               </span>
             </div>
-            <p className="text-sm sm:text-base font-bold text-white truncate">
+            <p className="text-sm sm:text-base font-bold text-white whitespace-normal break-words sm:truncate">
               {focusGP.name}
               {pole ? (
-                <span className="text-xs font-mono font-normal text-amber-400 ml-2">
+                <span className="block sm:inline text-xs font-mono font-normal text-amber-400 sm:ml-2">
                   • Pole: {pole.driverName} ({pole.lapTime})
                 </span>
               ) : focusGP.result?.winner ? (
-                <span className="text-xs font-mono font-normal text-emerald-400 ml-2">
+                <span className="block sm:inline text-xs font-mono font-normal text-emerald-400 sm:ml-2">
                   • Winner: {focusGP.result.winner}
                 </span>
               ) : focusGP.weekendInfo?.detail ? (
-                <span className="text-xs font-mono font-normal text-zinc-400 ml-2">
+                <span className="block sm:inline text-xs font-mono font-normal text-zinc-400 sm:ml-2">
                   • {focusGP.weekendInfo.detail}
                 </span>
               ) : null}
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            <Link href={`/races/${focusGP.round}`}>
-              <Button variant="secondary" size="sm" className="text-xs font-mono h-8">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
+            <Link href={`/races/${focusGP.round}`} className="flex-1 sm:flex-initial">
+              <Button variant="secondary" size="sm" className="w-full sm:w-auto text-xs font-mono min-h-8">
                 {focusGP.status === "live" ? "Live Race Center" : "Race Center"}
               </Button>
             </Link>
-            <Link href="/pro/live-timing">
-              <Button variant="racing" size="sm" className="text-xs font-mono h-8 gap-1 shadow-md shadow-racing-red/30">
-                <Zap className="w-3 h-3 fill-white" />
-                Pro Live Analytics
+            <Link href="/pro/live-timing" className="flex-1 sm:flex-initial">
+              <Button variant="racing" size="sm" className="w-full sm:w-auto text-xs font-mono min-h-8 gap-1 shadow-md shadow-racing-red/30">
+                <Zap className="w-3 h-3 fill-white shrink-0" />
+                <span>Pro Live Analytics</span>
               </Button>
             </Link>
           </div>
@@ -213,7 +213,7 @@ export function LiveLeadersTicker({
   const hasPoints = topDrivers.some((d) => d.seasonPoints > 0);
 
   return (
-    <div className="pt-6 flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-xs font-mono text-zinc-400">
+    <div className="pt-4 sm:pt-6 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:gap-6 text-xs font-mono text-zinc-400">
       <span className="text-zinc-500 uppercase tracking-widest text-[11px]">
         {hasPoints ? "Championship Leaders:" : "2027 Grid Headliners:"}
       </span>

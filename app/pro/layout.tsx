@@ -28,7 +28,7 @@ export default function ProLayout({ children }: { children: React.ReactNode }) {
   ];
 
   return (
-    <div className="w-full flex flex-col">
+    <div className="w-full max-w-full flex flex-col overflow-x-hidden">
       {/* Pro Sub-Navigation Header: Clean, non-overlapping horizontal tab bar */}
       <div className="border-b border-zinc-800/80 bg-carbon-950/95 w-full">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

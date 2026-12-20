@@ -113,19 +113,19 @@ export function ProMarketingCard({
 
   return (
     <div
-      className={`relative overflow-hidden rounded-2xl border border-racing-red/50 bg-gradient-to-b from-carbon-900 via-zinc-950 to-carbon-900 p-6 sm:p-8 pro-card-glow ${className}`}
+      className={`relative overflow-hidden rounded-2xl border border-racing-red/50 bg-gradient-to-b from-carbon-900 via-zinc-950 to-carbon-900 p-4 sm:p-8 pro-card-glow ${className}`}
     >
       {/* Background ambient glow */}
-      <div className="absolute top-0 right-0 w-72 h-72 bg-racing-red/15 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-0 left-0 w-56 h-56 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute top-0 right-0 w-48 sm:w-72 max-w-full h-48 sm:h-72 bg-racing-red/15 rounded-full blur-3xl pointer-events-none" />
+      <div className="absolute bottom-0 left-0 w-40 sm:w-56 max-w-full h-40 sm:h-56 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
 
       <div className="relative space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-racing-red/15 border border-racing-red/40 text-[11px] font-mono text-white font-semibold">
-            <Zap className="w-3 h-3 text-racing-red fill-racing-red" />
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-racing-red/15 border border-racing-red/40 text-[11px] font-mono text-white font-semibold max-w-full">
+            <Zap className="w-3 h-3 text-racing-red fill-racing-red shrink-0" />
             <span>{contextTag}</span>
           </div>
-          <span className="text-xs font-mono text-amber-300 font-bold bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-full">
+          <span className="text-[11px] sm:text-xs font-mono text-amber-300 font-bold bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-full max-w-full break-words">
             $9.99/MO • ALL {SEASON_TOTAL_ROUNDS} RACES + {SEASON_SPRINT_ROUNDS} SPRINTS
           </span>
         </div>

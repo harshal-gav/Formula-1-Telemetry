@@ -61,7 +61,7 @@ export default async function CompareIndexPage() {
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbsSchema) }} />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-10">
+      <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10 space-y-8 sm:space-y-10 overflow-x-hidden">
         <nav aria-label="Breadcrumb" className="text-xs font-mono text-zinc-500 flex items-center gap-2">
           <Link href="/" className="hover:text-zinc-300">Home</Link>
           <span>/</span>
@@ -73,9 +73,9 @@ export default async function CompareIndexPage() {
             <Badge variant="racing" className="text-xs">HEAD-TO-HEAD ANALYTICS</Badge>
             <span className="text-xs font-mono text-zinc-500">{SEASON_YEAR} TELEMETRY MATCHUPS</span>
           </div>
-          <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight uppercase flex items-center gap-3">
-            <GitCompare className="w-8 h-8 sm:w-10 h-10 text-racing-red" />
-            <span>F1 Driver Telemetry Matchups</span>
+          <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight uppercase flex items-start sm:items-center gap-2.5 sm:gap-3 min-w-0">
+            <GitCompare className="w-7 h-7 sm:w-10 sm:h-10 text-racing-red shrink-0 mt-0.5 sm:mt-0" />
+            <span className="min-w-0 break-words">F1 Driver Telemetry Matchups</span>
           </h1>
           <QuickAnswer
             question={`Which F1 driver matchups have the tightest telemetry deltas in ${SEASON_YEAR}?`}

@@ -147,7 +147,7 @@ export default function PricingPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
       />
 
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-12 space-y-12 w-full max-w-full overflow-hidden">
+      <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-10 sm:space-y-12 overflow-x-hidden">
         {/* Breadcrumb nav */}
         <nav aria-label="Breadcrumb" className="text-xs font-mono text-zinc-500 flex items-center gap-2">
           <Link href="/" className="hover:text-zinc-300 transition-colors">Home</Link>
@@ -165,7 +165,7 @@ export default function PricingPage() {
             <span>{SEASON_YEAR} SEASON PASS • {SEASON_TOTAL_ROUNDS} RACES + {SEASON_SPRINT_ROUNDS} SPRINTS</span>
           </div>
 
-          <h1 className="text-3xl sm:text-5xl font-black text-white tracking-tight uppercase leading-[1.05]">
+          <h1 className="text-2xl sm:text-5xl font-black text-white tracking-tight uppercase leading-[1.08] sm:leading-[1.05] break-words">
             Own Every {SEASON_YEAR} Grand Prix From The Pitwall
           </h1>
 
@@ -242,9 +242,9 @@ export default function PricingPage() {
 
             <div>
               <CardHeader>
-                <div className="flex justify-between items-center">
+                <div className="flex flex-wrap justify-between items-center gap-2">
                   <CardTitle className="text-xl font-extrabold text-white flex items-center gap-1.5">
-                    {SEASON_YEAR} Pro Analytics <Zap className="w-4 h-4 text-amber-400 fill-amber-400" />
+                    {SEASON_YEAR} Pro Analytics <Zap className="w-4 h-4 text-amber-400 fill-amber-400 shrink-0" />
                   </CardTitle>
                   <Badge variant="racing" className="text-xs font-mono">BEST CONVERSION PICK</Badge>
                 </div>

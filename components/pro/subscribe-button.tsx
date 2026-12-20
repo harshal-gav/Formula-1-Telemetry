@@ -39,13 +39,13 @@ export function SubscribeButton({
     >
       {isSubmitting ? (
         <>
-          <Loader2 className="w-4 h-4 animate-spin text-white" />
+          <Loader2 className="w-4 h-4 animate-spin text-white shrink-0" />
           <span>Opening Direct Payment...</span>
         </>
       ) : (
         <>
           <span>{text}</span>
-          <ArrowRight className="w-4 h-4" />
+          <ArrowRight className="w-4 h-4 shrink-0" />
         </>
       )}
     </Button>
