@@ -1,20 +1,19 @@
 #!/usr/bin/env node
 /**
- * Interactive LinkedIn Browser Login Helper for Company Page Automation
- * Saves cookies + localStorage into data/linkedin-auth.json for LINKEDIN_AUTH_JSON.
+ * Interactive LinkedIn Login Helper
+ * ─────────────────────────────────────────────────────────────────────────────
+ * Run this script to log in to LinkedIn manually using Playwright.
+ * It opens Chromium, allows you to log into your LinkedIn account,
+ * and saves the session (cookies + localStorage) into `data/linkedin-auth.json`.
  *
  * Usage:
- *   npm install --no-save playwright && node scripts/linkedin-login.mjs
+ *   node scripts/linkedin-login.mjs
+ *   npm run linkedin:login
  */
 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  filterLinkedInStorageState,
-  launchPlaywrightBrowser,
-  resolvePlaywrightProxy,
-} from "./post-to-linkedin.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -22,7 +21,7 @@ const ROOT_DIR = path.resolve(__dirname, "..");
 const DATA_DIR = path.join(ROOT_DIR, "data");
 const AUTH_FILE = path.join(DATA_DIR, "linkedin-auth.json");
 
-async function main() {
+(async () => {
   let chromium;
   try {
     ({ chromium } = await import("playwright"));
@@ -35,29 +34,61 @@ async function main() {
     fs.mkdirSync(DATA_DIR, { recursive: true });
   }
 
-  const browser = await launchPlaywrightBrowser(chromium, false, resolvePlaywrightProxy());
+  console.log("\n🚀 Starting Chromium browser for LinkedIn login...");
+  console.log("═".repeat(60));
+
+  const browser = await chromium.launch({
+    headless: false,
+    slowMo: 100,
+    args: ["--start-maximized", "--disable-blink-features=AutomationControlled"],
+  });
+
+  const majorVersion = String(browser.version() || "131").split(".")[0] || "131";
+  const userAgent =
+    process.platform === "linux"
+      ? `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${majorVersion}.0.0.0 Safari/537.36`
+      : process.platform === "win32"
+        ? `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${majorVersion}.0.0.0 Safari/537.36`
+        : `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${majorVersion}.0.0.0 Safari/537.36`;
+
   const context = await browser.newContext({
     viewport: { width: 1440, height: 900 },
     locale: "en-US",
+    userAgent,
   });
   await context.addInitScript(() => {
     Object.defineProperty(navigator, "webdriver", { get: () => undefined });
   });
+
   const page = await context.newPage();
 
-  await page.goto("https://www.linkedin.com/login", { waitUntil: "domcontentloaded", timeout: 45000 }).catch(() => {});
+  try {
+    await page.goto("https://www.linkedin.com/login", {
+      waitUntil: "domcontentloaded",
+      timeout: 45000,
+    });
+  } catch {
+    console.log("⚠️  Navigation timed out or redirected, continuing...");
+  }
 
-  console.log("\n🔐 Sign into LinkedIn in the open Chromium window (admin account of Formula 1 Telemetry page).");
-  console.log("⏳ Waiting until you reach /feed or /company (or press ENTER in terminal)...\n");
+  console.log("\n╔════════════════════════════════════════════════════════════════╗");
+  console.log("║  🔐  LOG IN TO LINKEDIN MANUALLY IN THE OPEN BROWSER WINDOW   ║");
+  console.log("║                                                                ║");
+  console.log("║  1. Sign in with your Formula 1 Telemetry LinkedIn admin acct. ║");
+  console.log("║  2. Complete any 2FA/verification prompt if shown.             ║");
+  console.log("║  3. Once you see your LinkedIn feed or homepage, come back    ║");
+  console.log("║     here to this terminal and press [ENTER] to save session.   ║");
+  console.log("╚════════════════════════════════════════════════════════════════╝\n");
 
+  console.log("⏳ Waiting for login... (will auto-detect once you reach your feed, or press [ENTER])");
   let onStdinData = null;
   try {
     await Promise.race([
       page
         .waitForURL(
-          (u) => {
-            const s = u.toString();
-            return s.includes("/feed") || s.includes("/company") || s.includes("/mynetwork");
+          (url) => {
+            const u = url.toString();
+            return u.includes("/feed") || u.includes("/company") || u.includes("/mynetwork");
           },
           { timeout: 300000 }
         )
@@ -77,25 +108,46 @@ async function main() {
     }
   }
 
-  await page.waitForTimeout(3000).catch(() => {});
-  const rawState = await context.storageState();
-  await browser.close();
+  // Wait for feed requests and anti-bot/session cookies (li_at, bscookie, lidc, li.protechts.net) to settle
+  await page.waitForLoadState("networkidle", { timeout: 8000 }).catch(() => {});
+  await page.waitForTimeout(5000).catch(() => {});
 
   // Strip third-party ad-tracker cookies to keep LINKEDIN_AUTH_JSON small and clean for GitHub Secrets
-  const compactState = filterLinkedInStorageState(rawState);
+  const rawState = await context.storageState();
+  const linkedinCookies = (rawState.cookies || []).filter(
+    (c) => c.domain && c.domain.includes("linkedin.com")
+  );
+  const linkedinOrigins = (rawState.origins || []).filter(
+    (o) => o.origin && o.origin.includes("linkedin.com")
+  );
+  const compactState = {
+    cookies: linkedinCookies,
+    origins: linkedinOrigins,
+  };
+  const hasLiAt = linkedinCookies.some((c) => c.name === "li_at");
   fs.writeFileSync(AUTH_FILE, JSON.stringify(compactState));
 
-  const liAtCookie = compactState.cookies.find((c) => c.name === "li_at");
-  if (!liAtCookie) {
-    console.warn("\n⚠️  Warning: `li_at` session cookie was not found! Login may not have completed.");
+  console.log("\n" + "═".repeat(60));
+  if (hasLiAt) {
+    console.log(`✅ Session successfully saved (${linkedinCookies.length} LinkedIn cookies) to:\n   ${AUTH_FILE}`);
   } else {
-    console.log(`\n✅ Saved LinkedIn browser session (${compactState.cookies.length} LinkedIn cookies) to ${AUTH_FILE}`);
+    console.warn(`⚠️  Saved ${AUTH_FILE}, but no LinkedIn "li_at" cookie was detected!`);
+    console.warn("   Make sure you finished signing in before pressing [ENTER].");
   }
-  console.log("Copy its entire JSON contents into GitHub Secret: LINKEDIN_AUTH_JSON");
-  console.log("(Tip: single-line or base64-encoded JSON also works in LINKEDIN_AUTH_JSON, or you can set LINKEDIN_LI_AT to the li_at cookie value.)\n");
-}
+  console.log(`   Size: ${Buffer.byteLength(JSON.stringify(compactState), "utf8")} bytes`);
+  console.log("═".repeat(60));
+  console.log("\n📋 Next Steps:");
+  console.log("1. For local company page posting, you can now run:");
+  console.log("   npm run linkedin:post -- --company-only");
+  console.log("\n2. For GitHub Actions (`post-linkedin.yml`):");
+  console.log("   - Copy the ENTIRE contents of data/linkedin-auth.json into GitHub Secret LINKEDIN_AUTH_JSON");
+  console.log("   - (Tip: base64-encoded JSON works in LINKEDIN_AUTH_JSON, or set LINKEDIN_LI_AT to the li_at cookie value.)");
+  console.log("   - Note: GitHub-hosted ubuntu-latest runners use Azure datacenter IPs, which LinkedIn");
+  console.log("     may immediately flag and revoke when jumping from your home IP. For reliable CI");
+  console.log("     company page posting, configure LINKEDIN_ORG_ID (REST API), LINKEDIN_PROXY_URL,");
+  console.log("     or run the workflow on a self-hosted runner.");
+  console.log("═".repeat(60) + "\n");
 
-main().catch((err) => {
-  console.error("❌ Failed:", err.message);
-  process.exit(1);
-});
+  await browser.close();
+  process.exit(0);
+})();

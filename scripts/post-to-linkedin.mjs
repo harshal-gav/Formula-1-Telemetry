@@ -2,9 +2,9 @@
 /**
  * Automated LinkedIn Promoter for Formula 1 Telemetry
  * Promotes formula1telemetry.com across BOTH:
- *   1. Your personal LinkedIn profile (`urn:li:person:<LINKEDIN_PERSON_ID>`)
- *   2. The Formula 1 Telemetry LinkedIn Company Page (`urn:li:organization:<LINKEDIN_ORG_ID>` via REST API
- *      and/or Playwright browser session via `LINKEDIN_AUTH_JSON` + `LINKEDIN_COMPANY_URL` / `LINKEDIN_ORG_ID`)
+ *   1. Personal LinkedIn profile(s) (`urn:li:person:<LINKEDIN_PERSON_ID>`)
+ *   2. The Formula 1 Telemetry LinkedIn Company Page (`urn:li:organization:145437498` via REST API
+ *      and/or Playwright browser session via `LINKEDIN_AUTH_JSON` / `LINKEDIN_LI_AT`)
  *
  * Usage:
  *   node scripts/post-to-linkedin.mjs --dry-run
@@ -47,16 +47,47 @@ const args = process.argv.slice(2);
 const DRY_RUN = args.includes("--dry-run");
 const IS_SHORT = args.includes("--short");
 const IS_LONG = !IS_SHORT;
-const PERSONAL_ONLY = args.includes("--personal-only") || process.env.LINKEDIN_TARGET === "personal";
-const COMPANY_ONLY = args.includes("--company-only") || process.env.LINKEDIN_TARGET === "company";
+const IS_HOURLY = args.includes("--hourly");
+const SKIP_COMPANY_PAGES =
+  args.includes("--no-company-pages") ||
+  args.includes("--personal-only") ||
+  process.env.LINKEDIN_TARGET === "personal";
+const COMPANY_PAGES_ONLY =
+  args.includes("--company-pages-only") ||
+  args.includes("--company-only") ||
+  process.env.LINKEDIN_TARGET === "company";
+const LOOP_ARG_INDEX = args.indexOf("--loop");
+const LOOP_INTERVAL_MINUTES = IS_HOURLY
+  ? 60
+  : LOOP_ARG_INDEX !== -1 && args[LOOP_ARG_INDEX + 1]
+    ? Number.parseInt(args[LOOP_ARG_INDEX + 1], 10)
+    : null;
 const THEME_IDX_ARG = args.indexOf("--theme");
 const FORCED_THEME_INDEX =
   THEME_IDX_ARG !== -1 && args[THEME_IDX_ARG + 1] !== undefined
     ? Number.parseInt(args[THEME_IDX_ARG + 1], 10)
     : null;
 
+// ─── Config ──────────────────────────────────────────────────
+
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
+const LINKEDIN_ACCESS_TOKEN = process.env.LINKEDIN_ACCESS_TOKEN;
+const LINKEDIN_PERSON_ID = process.env.LINKEDIN_PERSON_ID;
+const LINKEDIN_ORG_ID = process.env.LINKEDIN_ORG_ID;
 const SITE_URL = "https://www.formula1telemetry.com";
+
+// Company pages managed by the LinkedIn account
+const COMPANY_PAGES = [
+  {
+    name: "Formula 1 Telemetry",
+    slug: "formula-1-telemetry",
+    orgId: "145437498",
+    adminUrl: "https://www.linkedin.com/company/145437498/admin/page-posts/published/",
+    dashboardUrl: "https://www.linkedin.com/company/145437498/admin/dashboard/",
+    feedAdminUrl: "https://www.linkedin.com/company/145437498/admin/feed/",
+    adminRootUrl: "https://www.linkedin.com/company/145437498/admin/",
+  },
+];
 
 const GEMINI_MODELS = [
   "gemini-2.5-flash",
@@ -217,6 +248,8 @@ const CREATIVE_THEMES = [
       "Directly pitch the value gap between passive TV viewing and unlocking all 6 Pro Pitwall tools for $9.99/month - cancel anytime, 14-day refund policy, plus $0 Free Paddock access.",
   },
 ];
+
+// ─── Formula 1 Telemetry Prompt & Content Generation ─────────
 
 async function fetchLiveF1Context() {
   const fallback = {
@@ -410,14 +443,16 @@ function stripPostDelimiters(text) {
 
 function sanitizeForLinkedIn(text) {
   let safe = stripPostDelimiters(text);
+  // Replace Markdown links: [text](url) -> text - url
   safe = safe.replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1 - $2");
+  // Strip characters LinkedIn API rejects or truncates on: * _ ~ < > ` [ ] ( )
   safe = safe.replace(/[*_~<>`[\]()]/g, "");
   safe = safe.replace(/\r/g, "");
   return safe.trim();
 }
 
 function enforceLinksAndTags(text, theme, f1Context) {
-  let cleaned = text.replace(/https?:\/\/[^\s\n]*/gi, "");
+  const cleaned = text.replace(/https?:\/\/[^\s\n]*/gi, "");
 
   const lines = cleaned
     .split("\n")
@@ -541,8 +576,11 @@ async function generatePost(f1Context) {
   return enforceLinksAndTags(buildDeterministicFallbackPost(theme, f1Context), theme, f1Context);
 }
 
-async function postToLinkedInRest(text, authorUrn, accessToken) {
+// ─── LinkedIn Official REST API Poster ───────────────────────
+
+async function postToLinkedIn(text, authorUrn, accessToken) {
   const safeText = sanitizeForLinkedIn(text);
+
   const payload = {
     author: authorUrn,
     commentary: safeText,
@@ -568,61 +606,202 @@ async function postToLinkedInRest(text, authorUrn, accessToken) {
   });
 
   if (res.status === 201 || res.status === 200) {
-    const postId = res.headers.get("x-restli-id") || res.headers.get("x-linkedin-id") || "published";
+    const postId = res.headers.get("x-restli-id") || res.headers.get("x-linkedin-id") || "unknown";
     return { success: true, postId };
   }
 
   const errBody = await res.text();
-  throw new Error(`LinkedIn API HTTP ${res.status}: ${errBody}`);
+  throw new Error(`LinkedIn API error: ${res.status} ${errBody}`);
 }
 
-function getConfiguredAccounts() {
-  const accounts = [];
-  const addAccount = (label, token, personId, orgId) => {
-    if (!token || (!personId && !orgId)) return;
-    accounts.push({ label, token, personId, orgId });
-  };
+// ─── Playwright Automated Company Page Poster ────────────────
 
-  addAccount(
-    "Primary Account",
-    process.env.LINKEDIN_ACCESS_TOKEN,
-    process.env.LINKEDIN_PERSON_ID,
-    process.env.LINKEDIN_ORG_ID
-  );
+const DEBUG_DIR = path.resolve(__dirname, "../playwright-debug");
 
-  let idx = 2;
-  while (process.env[`LINKEDIN_ACCESS_TOKEN_${idx}`]) {
-    addAccount(
-      `Account ${idx}`,
-      process.env[`LINKEDIN_ACCESS_TOKEN_${idx}`],
-      process.env[`LINKEDIN_PERSON_ID_${idx}`],
-      process.env[`LINKEDIN_ORG_ID_${idx}`]
-    );
-    idx++;
+function parseStorageState(rawValue) {
+  if (!rawValue || typeof rawValue !== "string") {
+    throw new Error("Empty storage state");
   }
 
-  return accounts;
+  const trimmed = rawValue.trim();
+  let parsed = null;
+
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch (jsonErr) {
+    // Support base64-encoded JSON secrets in CI
+    if (!trimmed.startsWith("{")) {
+      try {
+        const decoded = Buffer.from(trimmed, "base64").toString("utf8").trim();
+        parsed = JSON.parse(decoded);
+      } catch {
+        throw new Error(`Invalid storageState JSON: ${jsonErr.message}`);
+      }
+    } else {
+      throw new Error(`Invalid storageState JSON: ${jsonErr.message}`);
+    }
+  }
+
+  if (!parsed || !Array.isArray(parsed.cookies)) {
+    throw new Error('Invalid storageState structure: missing "cookies" array');
+  }
+
+  const liAtCookies = parsed.cookies.filter(
+    (c) => c && c.name === "li_at" && typeof c.domain === "string" && c.domain.includes("linkedin.com")
+  );
+  const nowSec = Date.now() / 1000;
+  const activeLiAt = liAtCookies.some((c) => !c.expires || c.expires <= 0 || c.expires > nowSec);
+
+  return {
+    parsed,
+    hasLiAt: liAtCookies.length > 0,
+    liAtExpired: liAtCookies.length > 0 && !activeLiAt,
+  };
 }
 
-const DEFAULT_COMPANY_PAGES = [
-  {
-    name: "Formula 1 Telemetry",
-    slug: "formula-1-telemetry",
-    orgId: "145437498",
-    adminUrl: "https://www.linkedin.com/company/145437498/admin/page-posts/published/",
-    dashboardUrl: "https://www.linkedin.com/company/145437498/admin/dashboard/",
-    feedAdminUrl: "https://www.linkedin.com/company/145437498/admin/feed/",
-  },
-];
+function buildStorageStateFromLiAt(liAtToken) {
+  const expires = Math.floor(Date.now() / 1000) + 365 * 24 * 60 * 60;
+  return {
+    cookies: [
+      {
+        name: "li_at",
+        value: liAtToken.trim(),
+        domain: ".www.linkedin.com",
+        path: "/",
+        expires,
+        httpOnly: true,
+        secure: true,
+        sameSite: "None",
+      },
+    ],
+    origins: [],
+  };
+}
+
+function hydrateLinkedInAuthSession(options = {}) {
+  const authPath = options.authPath || path.resolve(__dirname, "../data/linkedin-auth.json");
+  const dataDir = path.dirname(authPath);
+  if (!fs.existsSync(dataDir)) {
+    fs.mkdirSync(dataDir, { recursive: true });
+  }
+
+  const envAuth =
+    options.envAuth !== undefined
+      ? options.envAuth
+      : process.env.LINKEDIN_AUTH_JSON || process.env.LINKEDIN_AUTH_DATA;
+  const envLiAt =
+    options.envLiAt !== undefined ? options.envLiAt : process.env.LINKEDIN_LI_AT || "";
+  const isCI = options.isCI !== undefined ? options.isCI : process.env.CI === "true";
+
+  if (envAuth && envAuth.trim()) {
+    try {
+      const inspected = parseStorageState(envAuth);
+      if (isCI || !fs.existsSync(authPath)) {
+        console.log("💧 Hydrating LinkedIn auth session from environment variable...");
+        fs.writeFileSync(authPath, JSON.stringify(inspected.parsed));
+      }
+      if (!inspected.hasLiAt || inspected.liAtExpired) {
+        return {
+          authPath,
+          valid: false,
+          source: "env",
+          error: !inspected.hasLiAt
+            ? "LINKEDIN_AUTH_JSON does not contain a LinkedIn li_at cookie."
+            : "LinkedIn li_at cookie inside LINKEDIN_AUTH_JSON is expired.",
+        };
+      }
+      return { authPath, valid: true, source: "env" };
+    } catch (err) {
+      return {
+        authPath,
+        valid: false,
+        source: "env",
+        error: `Could not parse LINKEDIN_AUTH_JSON: ${err.message}`,
+      };
+    }
+  }
+
+  if (envLiAt && envLiAt.trim()) {
+    try {
+      const state = buildStorageStateFromLiAt(envLiAt);
+      if (isCI || !fs.existsSync(authPath)) {
+        console.log("💧 Hydrating LinkedIn auth session from LINKEDIN_LI_AT...");
+        fs.writeFileSync(authPath, JSON.stringify(state));
+      }
+      return { authPath, valid: true, source: "li_at" };
+    } catch (err) {
+      return {
+        authPath,
+        valid: false,
+        source: "li_at",
+        error: `Could not hydrate LINKEDIN_LI_AT: ${err.message}`,
+      };
+    }
+  }
+
+  if (fs.existsSync(authPath)) {
+    try {
+      const rawFile = fs.readFileSync(authPath, "utf8");
+      const inspected = parseStorageState(rawFile);
+      if (!inspected.hasLiAt || inspected.liAtExpired) {
+        return {
+          authPath,
+          valid: false,
+          source: "file",
+          error: !inspected.hasLiAt
+            ? "data/linkedin-auth.json does not contain a LinkedIn li_at cookie."
+            : "LinkedIn li_at cookie in data/linkedin-auth.json is expired.",
+        };
+      }
+      return { authPath, valid: true, source: "file" };
+    } catch (err) {
+      return {
+        authPath,
+        valid: false,
+        source: "file",
+        error: `Invalid data/linkedin-auth.json: ${err.message}`,
+      };
+    }
+  }
+
+  return {
+    authPath,
+    valid: false,
+    source: "none",
+    error: "No LinkedIn session found in LINKEDIN_AUTH_JSON or data/linkedin-auth.json.",
+  };
+}
+
+function isAuthWallUrl(url) {
+  if (!url) return false;
+  if (/\/(login|authwall|checkpoint|uas\/login|challenge|check|signup)(\/|\?|$)/i.test(url)) {
+    return true;
+  }
+  return /^https:\/\/(www\.)?linkedin\.com\/?(\?.*)?$/i.test(url);
+}
+
+async function resolveStealthUserAgent(browser) {
+  if (process.env.LINKEDIN_USER_AGENT) {
+    return process.env.LINKEDIN_USER_AGENT.trim();
+  }
+  const probeContext = await browser.newContext();
+  try {
+    const probePage = await probeContext.newPage();
+    const rawUa = await probePage.evaluate(() => navigator.userAgent);
+    return rawUa.replace(/HeadlessChrome\//g, "Chrome/");
+  } finally {
+    await probeContext.close().catch(() => {});
+  }
+}
 
 function resolveCompanyPages(excludedOrgIds = new Set()) {
   const pages = [];
   const seenKeys = new Set();
 
   const addPage = (page) => {
-    const dedupeKey = page.orgId || page.slug || page.baseUrl || page.adminUrl;
+    const dedupeKey = page.orgId || page.slug || page.adminUrl;
     if (seenKeys.has(dedupeKey)) return;
-    if (page.orgId && excludedOrgIds.has(page.orgId)) return;
+    if (page.orgId && excludedOrgIds.has(String(page.orgId))) return;
     seenKeys.add(dedupeKey);
     pages.push(page);
   };
@@ -638,17 +817,15 @@ function resolveCompanyPages(excludedOrgIds = new Set()) {
     const baseUrl = match ? match[1] : trimmed;
     const slugOrId = match ? match[2] : trimmed.split("/").pop();
     const hasAdminSubpath = Boolean(match?.[3] && match[3].length > "/admin".length);
-    const inferredOrgId = /^\d+$/.test(slugOrId)
-      ? slugOrId
-      : slugOrId.toLowerCase() === "formula-1-telemetry"
-        ? "145437498"
-        : null;
+    const known = COMPANY_PAGES.find(
+      (p) => p.orgId === slugOrId || p.slug.toLowerCase() === String(slugOrId).toLowerCase()
+    );
+    const inferredOrgId = /^\d+$/.test(slugOrId) ? slugOrId : known?.orgId || null;
 
     addPage({
-      name: `Company Page (${slugOrId})`,
+      name: known?.name || `Company Page (${slugOrId})`,
       slug: slugOrId,
       orgId: inferredOrgId,
-      baseUrl,
       adminUrl: hasAdminSubpath ? `${trimmed}/` : `${baseUrl}/admin/page-posts/published/`,
       dashboardUrl: `${baseUrl}/admin/dashboard/`,
       feedAdminUrl: `${baseUrl}/admin/feed/`,
@@ -656,338 +833,186 @@ function resolveCompanyPages(excludedOrgIds = new Set()) {
     });
   }
 
-  const orgIdSources = [
-    process.env.LINKEDIN_COMPANY_ORG_IDS,
-    process.env.LINKEDIN_ORG_ID,
-    process.env.LINKEDIN_ORG_ID_2,
-    process.env.LINKEDIN_ORG_ID_3,
-  ]
-    .filter(Boolean)
-    .join(",");
-
-  const orgIds = orgIdSources
-    .split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-
-  for (const id of orgIds) {
-    addPage({
-      name: `Formula 1 Telemetry Page (${id})`,
-      slug: id,
-      orgId: id,
-      baseUrl: `https://www.linkedin.com/company/${id}`,
-      adminUrl: `https://www.linkedin.com/company/${id}/admin/page-posts/published/`,
-      dashboardUrl: `https://www.linkedin.com/company/${id}/admin/dashboard/`,
-      feedAdminUrl: `https://www.linkedin.com/company/${id}/admin/feed/`,
-      adminRootUrl: `https://www.linkedin.com/company/${id}/admin/`,
-    });
+  for (const orgId of parseOrgIds(process.env.LINKEDIN_COMPANY_ORG_IDS || "")) {
+    const known = COMPANY_PAGES.find((p) => p.orgId === orgId);
+    addPage(
+      known || {
+        name: `Company Page (${orgId})`,
+        slug: orgId,
+        orgId,
+        adminUrl: `https://www.linkedin.com/company/${orgId}/admin/page-posts/published/`,
+        dashboardUrl: `https://www.linkedin.com/company/${orgId}/admin/dashboard/`,
+        feedAdminUrl: `https://www.linkedin.com/company/${orgId}/admin/feed/`,
+        adminRootUrl: `https://www.linkedin.com/company/${orgId}/admin/`,
+      }
+    );
   }
 
-  if (pages.length === 0 && customUrls.length === 0 && orgIds.length === 0) {
-    for (const def of DEFAULT_COMPANY_PAGES) {
-      addPage({
-        ...def,
-        baseUrl: `https://www.linkedin.com/company/${def.orgId}`,
-        adminRootUrl: `https://www.linkedin.com/company/${def.orgId}/admin/`,
-      });
+  if (pages.length === 0 && customUrls.length === 0) {
+    for (const def of COMPANY_PAGES) {
+      addPage(def);
     }
   }
 
   return pages;
 }
 
-function getRawPlaywrightAuthConfig() {
-  return {
-    envAuth: process.env.LINKEDIN_AUTH_JSON || process.env.LINKEDIN_AUTH_DATA || "",
-    envLiAt: process.env.LINKEDIN_LI_AT || "",
-    localAuthPath: path.join(ROOT_DIR, "data/linkedin-auth.json"),
-  };
-}
-
-function hasPlaywrightAuthConfigured() {
-  const { envAuth, envLiAt, localAuthPath } = getRawPlaywrightAuthConfig();
-  return Boolean(envAuth.trim() || envLiAt.trim() || fs.existsSync(localAuthPath));
-}
-
-function filterLinkedInStorageState(state) {
-  const cookies = Array.isArray(state?.cookies)
-    ? state.cookies.filter(
-        (c) => typeof c?.domain === "string" && c.domain.toLowerCase().includes("linkedin.com")
-      )
-    : [];
-  const origins = Array.isArray(state?.origins)
-    ? state.origins.filter(
-        (o) => typeof o?.origin === "string" && o.origin.toLowerCase().includes("linkedin.com")
-      )
-    : [];
-  return { cookies, origins };
-}
-
-function normalizeCookie(cookie) {
-  if (!cookie || typeof cookie !== "object") {
-    return cookie;
-  }
-  const normalized = { ...cookie };
-  if (normalized.sameSite !== undefined) {
-    const lower = String(normalized.sameSite).trim().toLowerCase();
-    if (lower === "strict") normalized.sameSite = "Strict";
-    else if (lower === "lax" || lower === "unspecified") normalized.sameSite = "Lax";
-    else if (lower === "none" || lower === "no_restriction") normalized.sameSite = "None";
-  }
-  if (normalized.expires === undefined && typeof normalized.expirationDate === "number") {
-    normalized.expires = normalized.expirationDate;
-  }
-  if ("expirationDate" in normalized) {
-    delete normalized.expirationDate;
-  }
-  if (!normalized.path) {
-    normalized.path = "/";
-  }
-  return normalized;
-}
-
-function parseAuthStorageState(rawAuth) {
-  const trimmed = rawAuth.trim();
-  const tryParse = (text) => {
-    const parsedRaw = JSON.parse(text);
-    const parsed = Array.isArray(parsedRaw) ? { cookies: parsedRaw, origins: [] } : parsedRaw;
-    if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.cookies)) {
-      throw new Error("Storage state JSON must contain a cookies array");
+async function waitForAutoSignInIfNeeded(page, timeoutMs = 15000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const currentUrl = page.url();
+    if (!/\/(uas\/)?login/i.test(currentUrl)) {
+      return;
     }
-    const normalized = filterLinkedInStorageState({
-      cookies: parsed.cookies.map(normalizeCookie),
-      origins: parsed.origins,
-    });
-    const liAtCookies = normalized.cookies.filter((c) => {
-      const val = typeof c?.value === "string" ? c.value.trim() : "";
-      return (
-        c?.name === "li_at" &&
-        val.length > 0 &&
-        !/^"?delete me"?$/i.test(val) &&
-        typeof c.domain === "string" &&
-        c.domain.toLowerCase().includes("linkedin.com")
-      );
-    });
-    if (liAtCookies.length === 0) {
-      throw new Error("Auth storage state JSON does not contain an active LinkedIn `li_at` cookie.");
+
+    const state = await page
+      .evaluate(() => {
+        const text = (document.body?.innerText || "").toLowerCase();
+        const hasPasswordForm = Boolean(
+          document.querySelector('input#username, input#password, form[action*="login-submit"]')
+        );
+        const isAutoSigningIn =
+          text.includes("signing you in") ||
+          text.includes("remain on this page") ||
+          text.includes("cancel sign in");
+        return { hasPasswordForm, isAutoSigningIn };
+      })
+      .catch(() => ({ hasPasswordForm: false, isAutoSigningIn: true }));
+
+    // If an interactive password form is shown (and not the auto-signin screen), fail fast
+    if (state.hasPasswordForm && !state.isAutoSigningIn) {
+      return;
     }
-    const nowSec = Date.now() / 1000;
-    const activeLiAt = liAtCookies.some((c) => !c.expires || c.expires <= 0 || c.expires > nowSec);
-    if (!activeLiAt) {
-      throw new Error("LinkedIn `li_at` cookie inside storage state is expired.");
-    }
-    return normalized;
-  };
 
-  try {
-    return tryParse(trimmed);
-  } catch (jsonErr) {
-    if (!trimmed.startsWith("{") && !trimmed.startsWith("[")) {
-      try {
-        const decoded = Buffer.from(trimmed, "base64").toString("utf8");
-        return tryParse(decoded);
-      } catch {
-        // Fall through to throw original error
-      }
-    }
-    throw new Error(`Invalid LINKEDIN_AUTH_JSON format: ${jsonErr.message}`);
+    await page.waitForTimeout(500);
   }
 }
 
-function buildStorageStateFromLiAt(liAtToken) {
-  const cleaned = liAtToken.trim().replace(/^li_at=/i, "").replace(/^["']|["']$/g, "");
-  if (!cleaned || /^delete me$/i.test(cleaned)) {
-    throw new Error("LINKEDIN_LI_AT is empty or invalid.");
-  }
-  const expires = Math.floor(Date.now() / 1000) + 365 * 24 * 60 * 60;
-  return {
-    cookies: [
-      {
-        name: "li_at",
-        value: cleaned,
-        domain: ".www.linkedin.com",
-        path: "/",
-        expires,
-        httpOnly: true,
-        secure: true,
-        sameSite: "None",
-      },
-    ],
-    origins: [],
-  };
-}
-
-function hydrateAuthSession() {
-  const { envAuth, envLiAt, localAuthPath } = getRawPlaywrightAuthConfig();
-
-  if (process.env.LINKEDIN_AUTH_JSON?.trim()) {
-    return {
-      storageState: parseAuthStorageState(envAuth),
-      sourceLabel: "LINKEDIN_AUTH_JSON",
-      persistPath: null,
-    };
-  }
-
-  if (process.env.LINKEDIN_AUTH_DATA?.trim()) {
-    return {
-      storageState: parseAuthStorageState(envAuth),
-      sourceLabel: "LINKEDIN_AUTH_DATA",
-      persistPath: null,
-    };
-  }
-
-  if (envLiAt.trim()) {
-    return {
-      storageState: buildStorageStateFromLiAt(envLiAt),
-      sourceLabel: "LINKEDIN_LI_AT",
-      persistPath: null,
-    };
-  }
-
-  if (!fs.existsSync(localAuthPath)) {
-    return null;
-  }
-
-  return {
-    storageState: parseAuthStorageState(fs.readFileSync(localAuthPath, "utf8")),
-    sourceLabel: "data/linkedin-auth.json",
-    persistPath: localAuthPath,
-  };
-}
-
-function isValidTimeZone(tz) {
-  if (!tz) return false;
-  try {
-    Intl.DateTimeFormat(undefined, { timeZone: tz });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function resolveTimezoneFromState(storageState) {
-  const envTz = process.env.LINKEDIN_TIMEZONE?.trim();
-  if (isValidTimeZone(envTz)) {
-    return envTz;
-  }
-  const tzCookie = (storageState?.cookies || []).find((c) => c?.name === "timezone" && c?.value);
-  const rawVal = tzCookie ? String(tzCookie.value).trim().replace(/^["']|["']$/g, "") : "";
-  return isValidTimeZone(rawVal) ? rawVal : undefined;
-}
-
-function resolvePlaywrightProxy() {
-  const server = (process.env.LINKEDIN_PROXY_SERVER || process.env.PLAYWRIGHT_PROXY_SERVER || "").trim();
-  if (!server) return undefined;
-  const username = (process.env.LINKEDIN_PROXY_USERNAME || process.env.PLAYWRIGHT_PROXY_USERNAME || "").trim();
-  const password = (process.env.LINKEDIN_PROXY_PASSWORD || process.env.PLAYWRIGHT_PROXY_PASSWORD || "").trim();
-  return {
-    server,
-    ...(username ? { username } : {}),
-    ...(password ? { password } : {}),
-  };
-}
-
-async function launchPlaywrightBrowser(chromium, isHeadless, proxy) {
-  const needsLinuxSandboxFlags = isHeadless || process.platform === "linux";
-  const baseOptions = {
-    headless: isHeadless,
-    slowMo: isHeadless ? 30 : 80,
-    ...(proxy ? { proxy } : {}),
-    args: [
-      "--disable-blink-features=AutomationControlled",
-      ...(needsLinuxSandboxFlags
-        ? ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage"]
-        : []),
-    ],
-  };
-
-  try {
-    return await chromium.launch({ ...baseOptions, channel: "chromium" });
-  } catch (err) {
-    console.warn(
-      `   ⚠️ Could not launch full Chromium channel (${err.message}); falling back to default Playwright Chromium.`
-    );
-    return await chromium.launch(baseOptions);
-  }
-}
-
-async function saveDebugScreenshot(page, label) {
-  try {
-    const debugDir = path.join(ROOT_DIR, "artifacts/linkedin-debug");
-    if (!fs.existsSync(debugDir)) {
-      fs.mkdirSync(debugDir, { recursive: true });
-    }
-    const safeLabel = label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    const outPath = path.join(debugDir, `${safeLabel}-${Date.now()}.png`);
-    await page.screenshot({ path: outPath, fullPage: false });
-    console.error(`   📸 Saved debug screenshot: ${path.relative(ROOT_DIR, outPath)}`);
-  } catch (err) {
-    console.warn(`   ⚠️ Could not capture debug screenshot: ${err.message}`);
-  }
-}
-
-async function resolveStealthUserAgent(browser) {
-  const customUa = process.env.LINKEDIN_USER_AGENT?.trim();
-  if (customUa) return customUa;
-
-  const probeContext = await browser.newContext();
-  try {
-    const probePage = await probeContext.newPage();
-    const rawUa = await probePage.evaluate(() => navigator.userAgent);
-    // Keep Chromium's native User-Agent & Client Hints untouched when not running HeadlessChrome
-    if (!/HeadlessChrome\//i.test(rawUa)) {
-      return undefined;
-    }
-    return rawUa.replace(/HeadlessChrome\//g, "Chrome/");
-  } finally {
-    await probeContext.close().catch(() => {});
-  }
-}
-
-function isAuthWallUrl(url) {
-  if (!url) return false;
-  if (/\/(login|authwall|checkpoint|uas\/login|challenge|check|signup)(\/|\?|$)/i.test(url)) {
-    return true;
-  }
-  return /^https:\/\/(www\.)?linkedin\.com\/?(\?.*)?$/i.test(url);
-}
-
-async function assertLinkedInAuthenticated(page, contextLabel, options = {}) {
+async function assertLinkedInAuthenticated(page, contextLabel) {
+  await waitForAutoSignInIfNeeded(page, 15000);
   await page.waitForLoadState("networkidle", { timeout: 6000 }).catch(() => {});
+
   const currentUrl = page.url();
   if (currentUrl.includes("/checkpoint/") || currentUrl.includes("/challenge")) {
     throw new Error(
-      `LinkedIn security checkpoint triggered on ${contextLabel} (${currentUrl}). Datacenter IPs often trigger verification; re-run \`npm run linkedin:login\` or use official Community Management API (w_organization_social).`
+      `LinkedIn security checkpoint triggered on ${contextLabel} (${currentUrl}). Re-run \`npm run linkedin:login\` or configure official Community Management API (LINKEDIN_ORG_ID).`
     );
   }
+
   const hasLoginForm =
     (await page
       .locator('input#username, form[action*="login"], a[href*="/login"]:text-is("Sign in")')
       .count()
       .catch(() => 0)) > 0;
   if (isAuthWallUrl(currentUrl) || hasLoginForm) {
-    if (options.feedAuthenticated) {
-      throw new Error(
-        `LinkedIn authenticated on /feed/ but redirected ${contextLabel} admin route to login (${currentUrl}). LinkedIn frequently blocks Company Page /admin/ access from cloud/datacenter IPs (like GitHub Actions) even with a valid session, or the logged-in account is not an Admin of this page. Post locally (\`npm run linkedin:post -- --company-only\`), use a self-hosted runner, or enable Community Management API (w_organization_social).`
-      );
-    }
-    const isCi = options.isCi ?? Boolean(process.env.GITHUB_ACTIONS || process.env.CI);
-    if (isCi) {
-      const reasonHint = options.liAtCleared
-        ? "LinkedIn's edge cleared `li_at` (`delete me`) and redirected to login"
-        : "LinkedIn redirected to login";
-      throw new Error(
-        `${reasonHint} on ${contextLabel} (${currentUrl}). On GitHub Actions hosted runners, this happens either because LINKEDIN_AUTH_JSON is stale/revoked OR because LinkedIn rejects browser session cookies from cloud/datacenter IPs (Azure). Fix options: (1) enable Community Management API (\`w_organization_social\`) and run \`npm run linkedin:auth -- --org\`, (2) configure a \`self-hosted\` runner via repo var \`LINKEDIN_RUNNER\` or set \`LINKEDIN_PROXY_SERVER\`, or (3) refresh \`npm run linkedin:login\` and update \`LINKEDIN_AUTH_JSON\` / run \`npm run linkedin:post -- --company-only\` locally.`
-      );
-    }
     throw new Error(
-      `LinkedIn Playwright session expired on ${contextLabel} (${currentUrl}). Re-run \`npm run linkedin:login\` and update LINKEDIN_AUTH_JSON.`
+      `Session redirected to LinkedIn auth wall (${currentUrl}) while opening ${contextLabel}.`
     );
   }
 }
 
+function buildBrowserUserAgent(chromiumVersion, platform = process.platform) {
+  if (process.env.LINKEDIN_USER_AGENT) {
+    return process.env.LINKEDIN_USER_AGENT.trim();
+  }
+  const major = String(chromiumVersion || "131").split(".")[0] || "131";
+  if (platform === "linux") {
+    return `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36`;
+  }
+  if (platform === "win32") {
+    return `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36`;
+  }
+  return `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36`;
+}
+
+function parseOrgIds(rawOrgId) {
+  if (!rawOrgId || typeof rawOrgId !== "string") return [];
+  return Array.from(
+    new Set(
+      rawOrgId
+        .split(/[,\s]+/)
+        .map((id) => id.trim())
+        .filter(Boolean)
+    )
+  );
+}
+
+function parseProxyUrl(rawProxyUrl) {
+  if (!rawProxyUrl || typeof rawProxyUrl !== "string" || !rawProxyUrl.trim()) {
+    return undefined;
+  }
+  try {
+    const parsed = new URL(rawProxyUrl.trim());
+    const proxy = { server: `${parsed.protocol}//${parsed.host}` };
+    if (parsed.username) proxy.username = decodeURIComponent(parsed.username);
+    if (parsed.password) proxy.password = decodeURIComponent(parsed.password);
+    return proxy;
+  } catch (err) {
+    console.warn(`⚠️ Ignoring invalid LINKEDIN_PROXY_URL: ${err.message}`);
+    return undefined;
+  }
+}
+
+function extractTimezoneFromStorageState(authFile) {
+  const envTz = process.env.LINKEDIN_TIMEZONE;
+  const candidates = [];
+  if (envTz && envTz.trim()) {
+    candidates.push(envTz.trim());
+  }
+  try {
+    const state = JSON.parse(fs.readFileSync(authFile, "utf8"));
+    const tzCookie = (state.cookies || []).find((c) => c && c.name === "timezone" && c.value);
+    if (tzCookie) {
+      candidates.push(decodeURIComponent(String(tzCookie.value).trim()));
+    }
+  } catch {
+    // ignore unreadable auth file
+  }
+
+  for (const tz of candidates) {
+    try {
+      Intl.DateTimeFormat(undefined, { timeZone: tz });
+      return tz;
+    } catch {
+      // ignore invalid IANA timezone name
+    }
+  }
+  return undefined;
+}
+
+async function saveDebugScreenshot(page, fileName, debugDir = DEBUG_DIR) {
+  try {
+    if (!fs.existsSync(debugDir)) {
+      fs.mkdirSync(debugDir, { recursive: true });
+    }
+    const targetPath = path.join(debugDir, fileName);
+    await page.screenshot({ path: targetPath, fullPage: false });
+    console.log(`   📸 Saved debug screenshot: ${path.relative(ROOT_DIR, targetPath)}`);
+  } catch (err) {
+    console.warn(`   ⚠️ Failed to capture debug screenshot (${fileName}): ${err.message}`);
+  }
+}
+
+async function findVisibleLocator(root, selectors, timeoutMs = 8000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    for (const selector of selectors) {
+      const locator = root.locator(selector).first();
+      try {
+        if (await locator.isVisible()) {
+          return locator;
+        }
+      } catch {
+        // Ignore transient detached/navigation errors while polling
+      }
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  return null;
+}
+
 async function dismissBlockingOverlays(page) {
-  const dismissSelectors = [
+  const safeDismissSelectors = [
     'button[action-type="ACCEPT"]',
     'button[data-control-name="ga-cookie.consent.accept.v4"]',
     'button:text-is("Accept")',
@@ -995,7 +1020,7 @@ async function dismissBlockingOverlays(page) {
     'button:text-is("Not now")',
   ];
 
-  for (const selector of dismissSelectors) {
+  for (const selector of safeDismissSelectors) {
     try {
       const btn = page.locator(selector).first();
       if (await btn.isVisible()) {
@@ -1003,10 +1028,11 @@ async function dismissBlockingOverlays(page) {
         await page.waitForTimeout(300);
       }
     } catch {
-      // Ignore non-critical overlays
+      // ignore non-critical overlays
     }
   }
 
+  // Close non-composer announcement/feedback dialogs that may intercept clicks
   try {
     const dialogs = page.locator('[role="dialog"], .artdeco-modal');
     const count = await dialogs.count();
@@ -1025,7 +1051,7 @@ async function dismissBlockingOverlays(page) {
       }
     }
   } catch {
-    // Ignore non-critical overlays
+    // ignore non-critical overlays
   }
 }
 
@@ -1043,7 +1069,7 @@ async function clickFirstVisible(locators, timeoutMs = 4000) {
   return false;
 }
 
-async function waitForComposerEditor(page, timeoutMs = 8000) {
+async function waitForComposerEditor(page, timeoutMs = 9000) {
   const editor = page
     .locator(
       '.share-box-v2__modal div.ql-editor[contenteditable="true"], .share-box-v2__modal div[role="textbox"][contenteditable="true"], [role="dialog"] div.ql-editor[contenteditable="true"], [role="dialog"] div[role="textbox"][contenteditable="true"]'
@@ -1053,64 +1079,79 @@ async function waitForComposerEditor(page, timeoutMs = 8000) {
 
   try {
     await editor.waitFor({ state: "visible", timeout: timeoutMs });
-    return editor;
+    const modal = editor.locator(
+      'xpath=ancestor::*[@role="dialog" or contains(@class, "share-box-v2__modal")][1]'
+    );
+    const hasModal = (await modal.count().catch(() => 0)) > 0;
+    return {
+      editor,
+      modal: hasModal ? modal : page,
+    };
   } catch {
     return null;
   }
 }
 
-async function openCompanyPostComposer(page, target, options = {}) {
+async function openCompanyPostModal(page, comp, debugDir = DEBUG_DIR) {
   const candidateUrls = Array.from(
-    new Set([target.adminUrl, target.dashboardUrl, target.feedAdminUrl, target.adminRootUrl].filter(Boolean))
+    new Set([comp.adminUrl, comp.dashboardUrl, comp.feedAdminUrl, comp.adminRootUrl].filter(Boolean))
   );
 
-  for (const url of candidateUrls) {
-    console.log(`   ↳ Navigating to ${url}`);
-    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 35000 });
-    await assertLinkedInAuthenticated(page, target.name, {
-      feedAuthenticated: Boolean(options.feedAuthenticated),
-    });
+  for (const targetUrl of candidateUrls) {
+    console.log(`   Navigating to admin view: ${targetUrl}...`);
+    await page.goto(targetUrl, { waitUntil: "domcontentloaded", timeout: 35000 });
+    try {
+      await assertLinkedInAuthenticated(page, comp.name);
+    } catch (authErr) {
+      await saveDebugScreenshot(page, `company-${comp.orgId}-auth-wall.png`, debugDir);
+      throw authErr;
+    }
 
     const landedUrl = page.url();
     if (!landedUrl.includes("/admin")) {
       console.warn(
-        `   ⚠️ Redirected to non-admin URL (${landedUrl}); account may lack Admin permissions on ${target.name}.`
+        `   ⚠️ Redirected away from /admin to ${landedUrl}. Account may lack Admin role for ${comp.name}.`
       );
     }
 
     await dismissBlockingOverlays(page);
 
-    // Strategy 1: Direct "Start a post" / "Create a post" trigger on the Company Admin feed/posts page
+    // Strategy 1: Direct "Start a post" / "Create a post" trigger on Company Admin page
     const clickedDirect = await clickFirstVisible(
       [
-        page.getByRole("button", { name: /^(start|create|share)(?: a)? post/i }),
+        page.getByRole("button", { name: /^(start|create|share) a post/i }),
         page.locator("button.share-box-feed-entry__trigger"),
         page.locator('[role="button"]:has-text("Start a post"), [role="button"]:has-text("Create a post")'),
       ],
       6000
     );
     if (clickedDirect) {
-      const editor = await waitForComposerEditor(page, 8000);
-      if (editor) return editor;
+      console.log("   Clicked direct post trigger, waiting for composer...");
+      const composer = await waitForComposerEditor(page, 9000);
+      if (composer) return composer;
     }
 
-    // Strategy 2: "Create" button in Company Admin toolbar/sidebar -> "Start a post" option
+    // Strategy 2: Sidebar/toolbar "Create" button -> "Start a post" menu item
     const clickedCreate = await clickFirstVisible(
       [
         page.getByRole("button", { name: /^create$/i }),
-        page.locator('button:text-is("Create"), a:text-is("Create"), [role="button"]:text-is("Create"), button[aria-label="Create"]'),
+        page.locator(
+          'button:text-is("Create"), a:text-is("Create"), [role="button"]:text-is("Create"), button[aria-label="Create"]'
+        ),
       ],
       4000
     );
     if (clickedCreate) {
+      console.log('   Clicked "Create" menu button...');
       await page.waitForTimeout(800);
-      const immediateEditor = await waitForComposerEditor(page, 2000);
-      if (immediateEditor) return immediateEditor;
+
+      const immediateComposer = await waitForComposerEditor(page, 2000);
+      if (immediateComposer) return immediateComposer;
 
       const clickedMenuOption = await clickFirstVisible(
         [
-          page.getByRole("menuitem", { name: /^(start|create)(?: a)? post/i }),
-          page.getByRole("button", { name: /^(start|create)(?: a)? post/i }),
+          page.getByRole("menuitem", { name: /^(start|create) a post/i }),
+          page.getByRole("button", { name: /^(start|create) a post/i }),
           page.locator('[role="dialog"] button:has-text("Start a post"), [role="menu"] :text-is("Start a post")'),
           page.getByText("Start a post", { exact: true }),
           page.getByText("Create a post", { exact: true }),
@@ -1118,13 +1159,15 @@ async function openCompanyPostComposer(page, target, options = {}) {
         4000
       );
       if (clickedMenuOption) {
-        const editor = await waitForComposerEditor(page, 8000);
-        if (editor) return editor;
+        console.log('   Selected "Start a post" from Create menu...');
+        const composer = await waitForComposerEditor(page, 9000);
+        if (composer) return composer;
       }
     }
   }
 
-  const visibleControls = await page
+  const pageTitle = await page.title().catch(() => "unknown");
+  const visibleButtons = await page
     .evaluate(() =>
       Array.from(document.querySelectorAll('button, a[role="button"], [role="button"]'))
         .filter((el) => el.offsetParent !== null)
@@ -1133,15 +1176,17 @@ async function openCompanyPostComposer(page, target, options = {}) {
         .slice(0, 20)
     )
     .catch(() => []);
-  console.warn(`   🔎 Visible controls at failure (${page.url()}): ${JSON.stringify(visibleControls)}`);
+  console.warn(`   🔎 Landed URL: ${page.url()} | Title: ${pageTitle}`);
+  console.warn(`   🔎 Visible controls: ${JSON.stringify(visibleButtons)}`);
+  await saveDebugScreenshot(page, `company-${comp.orgId}-no-composer.png`, debugDir);
 
-  throw new Error(
-    `Could not open "Start a post" composer on ${target.name} (last URL: ${page.url()})`
-  );
+  throw new Error(`Could not open post composer on ${comp.name} (landed on ${page.url()}).`);
 }
 
 async function enterComposerText(page, editor, cleanText) {
   await editor.click();
+  await page.waitForTimeout(300);
+
   const lines = cleanText.split("\n");
   for (let i = 0; i < lines.length; i++) {
     if (lines[i].length > 0) {
@@ -1151,12 +1196,12 @@ async function enterComposerText(page, editor, cleanText) {
       await page.keyboard.press("Enter");
     }
   }
-  await page.waitForTimeout(800);
+  await page.waitForTimeout(700);
 
   let enteredLength = await editor.evaluate((el) => (el.innerText || el.textContent || "").trim().length);
   if (enteredLength < Math.min(50, cleanText.length)) {
     await editor.fill(cleanText);
-    await page.waitForTimeout(800);
+    await page.waitForTimeout(700);
     enteredLength = await editor.evaluate((el) => (el.innerText || el.textContent || "").trim().length);
   }
   if (enteredLength < Math.min(50, cleanText.length)) {
@@ -1164,136 +1209,18 @@ async function enterComposerText(page, editor, cleanText) {
   }
 }
 
-async function publishInComposerModal(page, editor, cleanText, targetName, options = {}) {
-  const submitTimeoutMs = options.submitTimeoutMs ?? 25000;
-  const modal = editor.locator(
-    'xpath=ancestor::*[@role="dialog" or contains(@class, "share-box-v2__modal")][1]'
-  );
+async function postToCompanyPagesWithPlaywright(postText, pages = COMPANY_PAGES, options = {}) {
+  const hydration = hydrateLinkedInAuthSession(options);
+  const debugDir = options.debugDir || DEBUG_DIR;
 
-  await enterComposerText(page, editor, cleanText);
-  await editor
-    .evaluate((el) => el.dispatchEvent(new Event("input", { bubbles: true })))
-    .catch(() => {});
-
-  const postBtn = modal
-    .locator('button.share-actions__primary-action, button[aria-label="Post"]')
-    .or(modal.getByRole("button", { name: /^post$/i }))
-    .filter({ visible: true })
-    .first();
-
-  await postBtn.waitFor({ state: "visible", timeout: 8000 });
-
-  // Wait up to 8s for Post button to enable (LinkedIn may momentarily disable while fetching link preview)
-  let enabled = false;
-  for (let w = 0; w < 16; w++) {
-    const isEnabled = await postBtn
-      .evaluate((btn) => !btn.disabled && btn.getAttribute("aria-disabled") !== "true")
-      .catch(() => false);
-    if (isEnabled) {
-      enabled = true;
-      break;
+  if (!hydration.valid) {
+    if (hydration.source === "none") {
+      console.log(`ℹ️  Skipping Playwright company page posting: ${hydration.error}`);
+      return { successCount: 0, totalPages: pages.length, attempted: false, authFailed: true, reason: hydration.error };
     }
-    if (w === 5) {
-      await page.keyboard.press("Space");
-      await page.keyboard.press("Backspace");
-    }
-    await page.waitForTimeout(500);
-  }
-  if (!enabled) {
-    throw new Error(`Post button remained disabled for ${targetName}`);
-  }
-
-  const shareApiFailures = [];
-  const onResponse = (res) => {
-    const req = res.request();
-    const url = res.url();
-    if (
-      req.method() === "POST" &&
-      (url.includes("/voyager/api/contentcreation/") ||
-        url.includes("/normShares") ||
-        url.includes("/ugcPosts")) &&
-      res.status() >= 400
-    ) {
-      shareApiFailures.push(`${res.status()} ${url}`);
-    }
-  };
-  page.on("response", onResponse);
-
-  try {
-    await postBtn.click();
-
-    const pollIntervalMs = 500;
-    const maxSteps = Math.max(1, Math.ceil(submitTimeoutMs / pollIntervalMs));
-    let isPublished = false;
-    let publishError = null;
-
-    for (let step = 0; step < maxSteps; step++) {
-      await page.waitForTimeout(pollIntervalMs);
-      const editorVisible = await editor.isVisible().catch(() => false);
-      const feedback = await page
-        .evaluate(() => {
-          const alerts = Array.from(
-            document.querySelectorAll(".artdeco-toast-item, .artdeco-inline-feedback, [role=\"alert\"]")
-          )
-            .map((a) => (a.innerText || "").trim())
-            .filter(Boolean);
-          const hasSuccess = alerts.some((t) =>
-            /(post successful|shared|published|view post)/i.test(t)
-          );
-          const errorText = alerts.find((t) =>
-            /(something went wrong|couldn't share|failed|unable to)/i.test(t)
-          );
-          return { hasSuccess, errorText: errorText || null };
-        })
-        .catch(() => ({ hasSuccess: false, errorText: null }));
-
-      if (feedback.errorText) {
-        publishError = feedback.errorText;
-        break;
-      }
-      if (feedback.hasSuccess || !editorVisible) {
-        isPublished = true;
-        break;
-      }
-    }
-
-    if (publishError) {
-      throw new Error(
-        `LinkedIn displayed error alert on ${targetName}: ${publishError}`
-      );
-    }
-    if (!isPublished) {
-      const details = shareApiFailures.join("; ");
-      throw new Error(
-        `Post submission did not close composer modal for ${targetName}${details ? ` (${details})` : ""}`
-      );
-    }
-  } finally {
-    page.off("response", onResponse);
-  }
-
-  if (shareApiFailures.length > 0) {
-    throw new Error(`LinkedIn web share API returned error: ${shareApiFailures.join(", ")}`);
-  }
-}
-
-async function postCompanyPagesWithPlaywright(postText, companyPages) {
-  if (companyPages.length === 0) {
-    console.log("ℹ️  Skipping Playwright Company Page step: no remaining company pages to publish.");
-    return { successCount: 0, failures: [] };
-  }
-
-  let authSession;
-  try {
-    authSession = hydrateAuthSession();
-  } catch (err) {
-    console.error(`❌ ${err.message}`);
-    return { successCount: 0, failures: [err.message] };
-  }
-
-  if (!authSession) {
-    console.log("ℹ️  Skipping Playwright Company Page step: no LINKEDIN_AUTH_JSON, LINKEDIN_LI_AT, or data/linkedin-auth.json found.");
-    return { successCount: 0, failures: [] };
+    console.error(`❌ Invalid or expired LinkedIn session: ${hydration.error}`);
+    console.error("💡 Refresh your session with `npm run linkedin:login` and update the GitHub Secret LINKEDIN_AUTH_JSON.");
+    return { successCount: 0, totalPages: pages.length, attempted: true, authFailed: true, reason: hydration.error };
   }
 
   let chromium;
@@ -1302,35 +1229,54 @@ async function postCompanyPagesWithPlaywright(postText, companyPages) {
   } catch {
     const msg = "Playwright is not installed. Run `npm install playwright` to use browser-session page posting.";
     console.warn(`⚠️  ${msg}`);
-    return { successCount: 0, failures: [msg] };
+    return { successCount: 0, totalPages: pages.length, attempted: true, authFailed: false, reason: msg };
   }
 
+  const authFile = hydration.authPath;
+
+  console.log("\n🎭 Starting Playwright automated company page poster...");
+  console.log(`📋 Target Company Pages (${pages.length}):`);
+  pages.forEach((p, idx) => console.log(`   ${idx + 1}. ${p.name} (${p.orgId})`));
+
+  // Browser launch mode (headed by default for local reliability, headless in CI or when specified)
   const hasHeadedFlag = args.includes("--headed") || process.env.HEADED === "true";
-  const isHeadless = !hasHeadedFlag;
-  const proxy = resolvePlaywrightProxy();
-  const timezoneId = resolveTimezoneFromState(authSession.storageState);
-  const liAtCookie = authSession.storageState.cookies.find((c) => c?.name === "li_at");
-  const liAtExpiresLabel =
-    liAtCookie?.expires && liAtCookie.expires > 0
-      ? new Date(liAtCookie.expires * 1000).toISOString()
-      : "session";
+  const hasHeadlessFlag = args.includes("--headless") || process.env.HEADLESS === "true";
+  const isHeadless =
+    options.headless !== undefined
+      ? options.headless
+      : hasHeadlessFlag || (process.env.CI === "true" && !hasHeadedFlag);
 
-  console.log(
-    `🔐 Playwright auth: ${authSession.sourceLabel} (${authSession.storageState.cookies.length} LinkedIn cookies, li_at expires: ${liAtExpiresLabel}${timezoneId ? `, timezone: ${timezoneId}` : ""}${proxy ? ", proxy: enabled" : ""}, mode: ${isHeadless ? "headless" : "headed"})`
+  console.log(`🖥️  Browser mode: ${isHeadless ? "HEADLESS" : "HEADED (visible window)"}`);
+
+  const proxyConfig = parseProxyUrl(
+    options.proxyUrl !== undefined ? options.proxyUrl : process.env.LINKEDIN_PROXY_URL
   );
+  if (proxyConfig) {
+    console.log(`🌐 Using Playwright proxy: ${proxyConfig.server}`);
+  }
 
-  const browser = await launchPlaywrightBrowser(chromium, isHeadless, proxy);
+  const browser = await chromium.launch({
+    headless: isHeadless,
+    slowMo: isHeadless ? 30 : 100,
+    ...(proxyConfig ? { proxy: proxyConfig } : {}),
+    args: [
+      "--disable-blink-features=AutomationControlled",
+      ...(isHeadless ? ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage"] : ["--start-maximized"]),
+    ],
+  });
 
   let successCount = 0;
-  const failures = [];
+  let authFailed = false;
+
   try {
-    const stealthUa = await resolveStealthUserAgent(browser);
+    const userAgent = options.userAgent || (await resolveStealthUserAgent(browser));
+    const timezoneId = extractTimezoneFromStorageState(authFile);
     const context = await browser.newContext({
-      storageState: authSession.storageState,
-      viewport: { width: 1280, height: 800 },
+      storageState: authFile,
+      viewport: isHeadless ? { width: 1280, height: 800 } : null,
       locale: "en-US",
       ...(timezoneId ? { timezoneId } : {}),
-      ...(stealthUa ? { userAgent: stealthUa } : {}),
+      userAgent,
     });
     await context.addInitScript(() => {
       Object.defineProperty(navigator, "webdriver", { get: () => undefined });
@@ -1338,40 +1284,168 @@ async function postCompanyPagesWithPlaywright(postText, companyPages) {
 
     const page = await context.newPage();
 
-    let feedAuthenticated = false;
-    try {
-      await page.goto("https://www.linkedin.com/feed/", { waitUntil: "domcontentloaded", timeout: 30000 });
-      const activeCookies = await context.cookies("https://www.linkedin.com").catch(() => []);
-      const liAtStillPresent = activeCookies.some(
-        (c) => c?.name === "li_at" && c?.value && !/^"?delete me"?$/i.test(c.value.trim())
-      );
-      await assertLinkedInAuthenticated(page, "LinkedIn Feed", {
-        liAtCleared: !liAtStillPresent,
-      });
-      feedAuthenticated = true;
-    } catch (err) {
-      console.error(`❌ ${err.message}`);
-      await saveDebugScreenshot(page, "feed-auth-failed");
-      failures.push(err.message);
-      return { successCount: 0, failures };
+    if (!options.skipFeedWarmup) {
+      console.log("🔐 Verifying LinkedIn session on feed...");
+      try {
+        await page.goto("https://www.linkedin.com/feed/", { waitUntil: "domcontentloaded", timeout: 35000 });
+        await assertLinkedInAuthenticated(page, "LinkedIn Feed");
+      } catch (feedErr) {
+        console.error(`❌ ${feedErr.message}`);
+        await saveDebugScreenshot(page, "feed-auth-error.png", debugDir);
+        return {
+          successCount: 0,
+          totalPages: pages.length,
+          attempted: true,
+          authFailed: true,
+          reason: feedErr.message,
+        };
+      }
     }
 
     const cleanText = sanitizeForLinkedIn(postText);
 
-    for (let i = 0; i < companyPages.length; i++) {
-      const target = companyPages[i];
-      if (i > 0) await page.waitForTimeout(10000);
+    // Post to each company page
+    for (let i = 0; i < pages.length; i++) {
+      const comp = pages[i];
+      console.log(`\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
+      console.log(`🏢 [${i + 1}/${pages.length}] Target Company Page: ${comp.name}`);
+      console.log(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
+
+      if (i > 0 && !options.skipInterPageDelay) {
+        console.log("   ⏳ Waiting 12s before posting to next company page to avoid rate limits...");
+        await page.waitForTimeout(12000);
+      }
+
       try {
-        console.log(`\n🏢 Posting via Playwright to ${target.name}...`);
-        const editor = await openCompanyPostComposer(page, target, { feedAuthenticated });
-        await publishInComposerModal(page, editor, cleanText, target.name);
-        console.log(`   ✅ Published to ${target.name}`);
+        const { modal, editor } = await openCompanyPostModal(page, comp, debugDir);
+
+        console.log("   Focusing post editor and inserting content...");
+        await enterComposerText(page, editor, cleanText);
+        await editor
+          .evaluate((el) => {
+            el.dispatchEvent(new Event("input", { bubbles: true }));
+          })
+          .catch(() => {});
+
+        const postBtn = modal
+          .locator('button.share-actions__primary-action, button[aria-label="Post"]')
+          .or(modal.getByRole("button", { name: /^post$/i }))
+          .filter({ visible: true })
+          .first();
+        await postBtn.waitFor({ state: "visible", timeout: 8000 });
+
+        let isPostReady = false;
+        for (let attempt = 0; attempt < 16; attempt++) {
+          isPostReady = await postBtn
+            .evaluate((btn) => !btn.disabled && btn.getAttribute("aria-disabled") !== "true")
+            .catch(() => false);
+          if (isPostReady) break;
+          if (attempt === 5) {
+            await page.keyboard.press("Space");
+            await page.keyboard.press("Backspace");
+          }
+          await page.waitForTimeout(500);
+        }
+
+        if (!isPostReady) {
+          await saveDebugScreenshot(page, `company-${comp.orgId}-post-disabled.png`, debugDir);
+          throw new Error(`"Post" button remained disabled after inserting content on ${comp.name}.`);
+        }
+
+        const shareApiFailures = [];
+        const onResponse = (res) => {
+          const req = res.request();
+          const url = res.url();
+          if (
+            req.method() === "POST" &&
+            (url.includes("/voyager/api/contentcreation/") ||
+              url.includes("/normShares") ||
+              url.includes("/ugcPosts")) &&
+            res.status() >= 400
+          ) {
+            shareApiFailures.push(`${res.status()} ${url}`);
+          }
+        };
+        page.on("response", onResponse);
+
+        console.log("   🚀 Submitting post to " + comp.name + "...");
+        try {
+          await postBtn.click();
+
+          console.log("   ⏳ Waiting for post publication confirmation...");
+          let isPublished = false;
+          let publishError = null;
+
+          for (let waitStep = 0; waitStep < 50; waitStep++) {
+            await page.waitForTimeout(500);
+
+            const editorStillVisible = await editor.isVisible().catch(() => false);
+            const feedback = await page
+              .evaluate(() => {
+                const alerts = Array.from(
+                  document.querySelectorAll('.artdeco-toast-item, .artdeco-inline-feedback, [role="alert"]')
+                )
+                  .map((a) => (a.innerText || "").trim().toLowerCase())
+                  .filter(Boolean);
+                const hasSuccess = alerts.some(
+                  (t) =>
+                    t.includes("post successful") ||
+                    t.includes("shared") ||
+                    t.includes("published") ||
+                    t.includes("view post")
+                );
+                const errorText = alerts.find(
+                  (t) =>
+                    t.includes("something went wrong") ||
+                    t.includes("couldn't share") ||
+                    t.includes("failed") ||
+                    t.includes("unable to")
+                );
+                return { hasSuccess, errorText: errorText || null };
+              })
+              .catch(() => ({ hasSuccess: false, errorText: null }));
+
+            if (feedback.errorText) {
+              publishError = feedback.errorText;
+              break;
+            }
+
+            if (feedback.hasSuccess || !editorStillVisible) {
+              isPublished = true;
+              break;
+            }
+          }
+
+          if (publishError) {
+            await saveDebugScreenshot(page, `company-${comp.orgId}-publish-error.png`, debugDir);
+            throw new Error(`LinkedIn displayed error toast on ${comp.name}: ${publishError}`);
+          }
+
+          if (!isPublished) {
+            await saveDebugScreenshot(page, `company-${comp.orgId}-publish-timeout.png`, debugDir);
+            const errDetails = shareApiFailures.length > 0 ? ` (${shareApiFailures.join("; ")})` : "";
+            throw new Error(
+              `Composer did not close or publish confirmation timed out on ${comp.name}${errDetails}.`
+            );
+          }
+        } finally {
+          page.off("response", onResponse);
+        }
+
+        if (shareApiFailures.length > 0) {
+          await saveDebugScreenshot(page, `company-${comp.orgId}-share-api-error.png`, debugDir);
+          throw new Error(`LinkedIn web share API returned error: ${shareApiFailures.join(", ")}`);
+        }
+
+        console.log(`   ✅ Successfully published post to company page "${comp.name}"!`);
         successCount++;
       } catch (err) {
-        const msg = `${target.name}: ${err.message}`;
-        console.error(`   ❌ Failed ${msg}`);
-        await saveDebugScreenshot(page, `company-${target.slug || i}`);
-        failures.push(msg);
+        console.error(`   ❌ Failed to post on "${comp.name}":`, err.message);
+        if (err.message.includes("auth wall") || err.message.includes("checkpoint")) {
+          authFailed = true;
+          break;
+        }
+        // Attempt to dismiss modal if stuck
         try {
           await page.keyboard.press("Escape");
           const discardBtn = page.locator('button:text-is("Discard"), button:has-text("Discard")').first();
@@ -1384,195 +1458,194 @@ async function postCompanyPagesWithPlaywright(postText, companyPages) {
       }
     }
 
-    if (authSession.persistPath && successCount > 0) {
-      const updatedState = filterLinkedInStorageState(await context.storageState());
-      fs.writeFileSync(authSession.persistPath, JSON.stringify(updatedState));
+    // Save updated session state
+    try {
+      await context.storageState({ path: authFile });
+    } catch {
+      // Ignore storage state write failures
     }
   } finally {
     await browser.close().catch(() => {});
   }
 
-  return { successCount, failures };
+  return { successCount, totalPages: pages.length, attempted: true, authFailed };
 }
 
-function isMissingOrganizationPermissionError(err) {
-  const msg = err?.message || String(err || "");
-  return (
-    msg.includes("403") ||
-    msg.includes("ACCESS_DENIED") ||
-    msg.includes("Organization Or Events permissions") ||
-    (msg.includes("400") && /organization/i.test(msg) && /permission/i.test(msg))
-  );
-}
+// ─── Main Execution ──────────────────────────────────────────
 
-async function main() {
-  console.log(`\n🏎️  Formula 1 Telemetry LinkedIn Auto-Poster (${new Date().toISOString()})`);
+async function runSinglePostingCycle() {
+  console.log("\n🏎️  Formula 1 Telemetry LinkedIn Auto-Poster Cycle");
+  console.log(`⏰ Current Timestamp: ${new Date().toISOString()}`);
   console.log("═".repeat(65));
+  if (DRY_RUN) console.log("⚠️  DRY RUN MODE - will not publish to LinkedIn\n");
 
   const f1Context = await fetchLiveF1Context();
   console.log(
     `📡 Live 2026 F1 Context: P1 ${f1Context.leaderName} (${f1Context.leaderPoints} pts) | ${f1Context.focusRaceName} R${f1Context.focusRound}`
   );
 
-  const postText = await generatePost(f1Context);
+  // 1. Generate single post with Gemini AI (or verified F1 fallback template)
+  const post = await generatePost(f1Context);
+
   console.log("\n📄 Generated LinkedIn Post:");
   console.log("─".repeat(65));
-  console.log(postText);
+  console.log(sanitizeForLinkedIn(post));
   console.log("─".repeat(65));
-  console.log(`Length: ${postText.length} chars`);
-
-  const accounts = getConfiguredAccounts();
-  const companyPages = resolveCompanyPages();
-  const hasAuthJson = hasPlaywrightAuthConfigured();
-  const hasConfiguredOrgId = accounts.some((acc) => Boolean(acc.orgId));
+  console.log(`Length: ${post.length} chars`);
 
   if (DRY_RUN) {
-    console.log("\n✅ DRY RUN COMPLETE (nothing published).");
-    console.log("Configured Targets:");
-    if (!COMPANY_ONLY) {
-      for (const acc of accounts) {
-        if (acc.personId) console.log(`  • Personal Profile REST (${acc.label}): urn:li:person:${acc.personId}`);
+    console.log("\n✅ LinkedIn DRY RUN complete. Post successfully generated!");
+    console.log("\n📋 Configured Target Destinations:");
+    if (!COMPANY_PAGES_ONLY && LINKEDIN_ACCESS_TOKEN && (LINKEDIN_PERSON_ID || LINKEDIN_ORG_ID)) {
+      console.log("   🔹 LinkedIn REST API targets:");
+      if (LINKEDIN_PERSON_ID) console.log(`      - Personal Profile (urn:li:person:${LINKEDIN_PERSON_ID})`);
+      for (const orgId of parseOrgIds(LINKEDIN_ORG_ID)) {
+        console.log(`      - Organization (urn:li:organization:${orgId})`);
       }
     }
-    if (!PERSONAL_ONLY) {
-      for (const acc of accounts) {
-        if (acc.orgId) {
-          for (const oid of acc.orgId.split(",").map((s) => s.trim()).filter(Boolean)) {
-            console.log(`  • Company Page REST (${acc.label}): urn:li:organization:${oid}`);
-          }
-        }
-      }
-      if (hasAuthJson && companyPages.length > 0) {
-        let sessionStatus = "PRESENT";
-        try {
-          const session = hydrateAuthSession();
-          if (session) {
-            sessionStatus = `PRESENT via ${session.sourceLabel}`;
-          }
-        } catch (err) {
-          sessionStatus = `INVALID/EXPIRED (${err.message})`;
-        }
-        for (const p of companyPages) {
-          console.log(`  • Company Page Playwright (${sessionStatus}): ${p.name} (${p.adminUrl})`);
-        }
-      }
-    }
-    if (accounts.length === 0 && !hasAuthJson) {
-      console.log("  ⚠️ No LinkedIn credentials found yet. Add LINKEDIN_ACCESS_TOKEN / LINKEDIN_PERSON_ID / LINKEDIN_ORG_ID (or LINKEDIN_AUTH_JSON) to .env or GitHub Secrets.");
+    if (!SKIP_COMPANY_PAGES) {
+      const sessionStatus = hydrateLinkedInAuthSession();
+      console.log(
+        `   🔹 Playwright Company Pages (local session cookie: ${sessionStatus.valid ? "PRESENT" : `MISSING/EXPIRED - ${sessionStatus.error}`}):`
+      );
+      resolveCompanyPages().forEach((p, idx) => console.log(`      ${idx + 1}. ${p.name} (${p.adminUrl})`));
     }
     return;
   }
 
-  let personalPublished = 0;
-  let companyPublished = 0;
+  let totalPublished = 0;
   const publishedOrgIds = new Set();
-  const companyErrors = [];
 
-  for (const acc of accounts) {
-    const targets = [];
-    if (!COMPANY_ONLY && acc.personId) {
-      targets.push({ label: `${acc.label} Personal Profile`, urn: `urn:li:person:${acc.personId}`, orgId: null });
+  // 2. Discover and publish to configured LinkedIn REST API accounts
+  if (!COMPANY_PAGES_ONLY) {
+    const accounts = [];
+
+    // Primary Account
+    if (LINKEDIN_ACCESS_TOKEN && (LINKEDIN_PERSON_ID || LINKEDIN_ORG_ID)) {
+      accounts.push({
+        token: LINKEDIN_ACCESS_TOKEN,
+        personId: LINKEDIN_PERSON_ID,
+        orgIds: parseOrgIds(LINKEDIN_ORG_ID),
+        name: "Primary Account",
+      });
     }
-    if (!PERSONAL_ONLY && acc.orgId) {
-      for (const oid of acc.orgId.split(",").map((s) => s.trim()).filter(Boolean)) {
-        if (!publishedOrgIds.has(oid)) {
-          targets.push({ label: `${acc.label} Formula 1 Telemetry Page`, urn: `urn:li:organization:${oid}`, orgId: oid });
-        }
+
+    // Additional Accounts (e.g., LINKEDIN_ACCESS_TOKEN_2, _3, etc.)
+    let idx = 2;
+    while (process.env[`LINKEDIN_ACCESS_TOKEN_${idx}`]) {
+      const pId = process.env[`LINKEDIN_PERSON_ID_${idx}`];
+      const oIds = parseOrgIds(process.env[`LINKEDIN_ORG_ID_${idx}`]);
+      if (pId || oIds.length > 0) {
+        accounts.push({
+          token: process.env[`LINKEDIN_ACCESS_TOKEN_${idx}`],
+          personId: pId,
+          orgIds: oIds,
+          name: `Account ${idx}`,
+        });
       }
+      idx++;
     }
 
-    let orgPermissionDeniedForAccount = false;
-    for (let i = 0; i < targets.length; i++) {
-      const target = targets[i];
-      if (target.orgId && (publishedOrgIds.has(target.orgId) || orgPermissionDeniedForAccount)) continue;
-      if (i > 0) await new Promise((r) => setTimeout(r, 8000));
-      try {
-        console.log(`\n📤 Posting via LinkedIn REST API to ${target.label} (${target.urn})...`);
-        const res = await postToLinkedInRest(postText, target.urn, acc.token);
-        console.log(`   ✅ Published! Post ID: ${res.postId}`);
-        if (target.orgId) {
-          companyPublished++;
-          publishedOrgIds.add(target.orgId);
-        } else {
-          personalPublished++;
+    if (accounts.length > 0) {
+      console.log(`\n📤 Publishing post via REST API to ${accounts.length} LinkedIn account(s)...`);
+
+      for (const acc of accounts) {
+        console.log(`\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
+        console.log(`➡️  Target Account (REST API): ${acc.name}`);
+        console.log(`━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━`);
+
+        const targets = [];
+        if (acc.personId) targets.push({ type: "Personal Profile", urn: `urn:li:person:${acc.personId}` });
+        for (const orgId of acc.orgIds) {
+          targets.push({ type: "Company Page", urn: `urn:li:organization:${orgId}`, orgId });
         }
-      } catch (err) {
-        const isMissingOrgScope = Boolean(target.orgId && isMissingOrganizationPermissionError(err));
-        if (isMissingOrgScope) {
-          orgPermissionDeniedForAccount = true;
-          if (hasAuthJson) {
-            console.warn(
-              `   ⚠️ REST publish skipped for ${target.label}: OAuth token lacks w_organization_social (Community Management API). Falling back to Playwright browser session.`
-            );
-          } else {
-            console.warn(
-              `   ⚠️ REST publish denied for ${target.label}: OAuth token lacks w_organization_social (Community Management API). Authorize with ?org=1 / \`npm run linkedin:auth -- --org\` once approved, or configure LINKEDIN_AUTH_JSON.`
-            );
+
+        for (let i = 0; i < targets.length; i++) {
+          const target = targets[i];
+          if (i > 0) {
+            console.log("   ⏳ Waiting 10s before publishing to next target...");
+            await new Promise((r) => setTimeout(r, 10000));
           }
-        } else {
-          console.error(`   ❌ REST publish failed for ${target.label}: ${err.message}`);
-        }
-        if (target.orgId) {
-          companyErrors.push(
-            isMissingOrgScope
-              ? `${target.label}: REST token lacks w_organization_social (Community Management API).`
-              : `${target.label}: ${err.message}`
-          );
+
+          try {
+            console.log(`\n   Posting to ${target.type} (${target.urn})...`);
+            const res = await postToLinkedIn(post, target.urn, acc.token);
+            console.log(`   ✅ Successfully posted! Post ID: ${res.postId}`);
+            totalPublished++;
+            if (target.orgId) {
+              publishedOrgIds.add(String(target.orgId));
+            }
+          } catch (err) {
+            if (
+              err.message.includes("AUTHENTICATION_FAILED") ||
+              err.message.includes("RESTRICTED_MEMBER") ||
+              err.message.includes("401")
+            ) {
+              console.warn(`   ⚠️ Authentication failed for ${acc.name} (${target.type}): Account token is expired or restricted.`);
+              console.warn(`   💡 Run 'npm run linkedin:auth' to re-authenticate this account.`);
+            } else {
+              console.error(`   ❌ Failed to post to ${target.type}: ${err.message}`);
+            }
+          }
         }
       }
     }
   }
 
-  // Publish any remaining Company Pages via Playwright when browser session auth is configured
-  const remainingCompanyPages = resolveCompanyPages(publishedOrgIds);
-  if (!PERSONAL_ONLY && hasAuthJson && remainingCompanyPages.length > 0) {
-    const pwResult = await postCompanyPagesWithPlaywright(postText, remainingCompanyPages);
-    companyPublished += pwResult.successCount;
-    companyErrors.push(...pwResult.failures);
-  }
-
-  const totalPublished = personalPublished + companyPublished;
-  const companyTargeted = !PERSONAL_ONLY && (hasAuthJson || hasConfiguredOrgId || COMPANY_ONLY);
-
-  if (totalPublished === 0) {
-    console.error("\n❌ No LinkedIn posts were published. Check secrets/tokens.");
-    process.exit(1);
-  }
-
-  if (companyTargeted && companyPublished === 0) {
-    console.error(
-      `\n❌ Company Page publishing failed (0 company posts published; ${personalPublished} personal post(s) succeeded).`
-    );
-    if (companyErrors.length > 0) {
-      console.error("   Details:");
-      for (const err of companyErrors) {
-        console.error(`   - ${err}`);
+  // 3. Publish to remaining Company Pages via Playwright
+  let companyPagesFailed = false;
+  if (!SKIP_COMPANY_PAGES) {
+    const pagesForPlaywright = resolveCompanyPages(publishedOrgIds);
+    if (pagesForPlaywright.length > 0) {
+      const pwResult = await postToCompanyPagesWithPlaywright(post, pagesForPlaywright);
+      totalPublished += pwResult.successCount;
+      if (
+        pwResult.successCount < pwResult.totalPages &&
+        (COMPANY_PAGES_ONLY || process.env.CI === "true" || pwResult.attempted)
+      ) {
+        companyPagesFailed = true;
       }
     }
-    process.exit(1);
   }
 
-  console.log(
-    `\n🎉 Successfully published to ${totalPublished} LinkedIn destination(s) (${personalPublished} personal, ${companyPublished} company)!`
-  );
+  if (companyPagesFailed) {
+    console.error("\n❌ Company page posting did not complete for all configured company pages.");
+    if (!LOOP_INTERVAL_MINUTES) {
+      process.exit(1);
+    }
+  }
+
+  if (totalPublished > 0) {
+    console.log(`\n🎉 Successfully published post to LinkedIn (${totalPublished} destination(s))!`);
+  } else {
+    console.error("\n❌ No posts were published successfully.");
+    if (!LOOP_INTERVAL_MINUTES) {
+      process.exit(1);
+    }
+  }
+
+  console.log("\n✅ LinkedIn posting complete!");
 }
 
-export {
-  assertLinkedInAuthenticated,
-  buildStorageStateFromLiAt,
-  filterLinkedInStorageState,
-  hydrateAuthSession,
-  isMissingOrganizationPermissionError,
-  launchPlaywrightBrowser,
-  openCompanyPostComposer,
-  parseAuthStorageState,
-  publishInComposerModal,
-  resolveCompanyPages,
-  resolvePlaywrightProxy,
-  resolveStealthUserAgent,
-  resolveTimezoneFromState,
-  sanitizeForLinkedIn,
-};
+async function main() {
+  if (LOOP_INTERVAL_MINUTES) {
+    console.log(`🔁 Continuous loop mode enabled: running every ${LOOP_INTERVAL_MINUTES} minutes.`);
+    while (true) {
+      try {
+        await runSinglePostingCycle();
+      } catch (err) {
+        console.error("❌ Cycle encountered an error:", err.message || err);
+      }
+      const nextTime = new Date(Date.now() + LOOP_INTERVAL_MINUTES * 60 * 1000).toLocaleTimeString();
+      console.log(
+        `\n⏳ Next cycle will run in ${LOOP_INTERVAL_MINUTES} minutes (at ${nextTime}). Sleeping...`
+      );
+      await new Promise((r) => setTimeout(r, LOOP_INTERVAL_MINUTES * 60 * 1000));
+    }
+  } else {
+    await runSinglePostingCycle();
+  }
+}
 
 const isMainModule = process.argv[1] && path.resolve(process.argv[1]) === __filename;
 if (isMainModule) {
@@ -1581,3 +1654,30 @@ if (isMainModule) {
     process.exit(1);
   });
 }
+
+export {
+  COMPANY_PAGES,
+  CREATIVE_THEMES,
+  POST_FORMATS,
+  assertLinkedInAuthenticated,
+  buildBrowserUserAgent,
+  buildPrompt,
+  buildStorageStateFromLiAt,
+  enforceLinksAndTags,
+  enterComposerText,
+  extractTimezoneFromStorageState,
+  fetchLiveF1Context,
+  findVisibleLocator,
+  generatePost,
+  hydrateLinkedInAuthSession,
+  isAuthWallUrl,
+  openCompanyPostModal,
+  parseOrgIds,
+  parseProxyUrl,
+  parseStorageState,
+  postToCompanyPagesWithPlaywright,
+  resolveCompanyPages,
+  resolveStealthUserAgent,
+  sanitizeForLinkedIn,
+  waitForAutoSignInIfNeeded,
+};
