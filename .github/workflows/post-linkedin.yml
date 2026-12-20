@@ -36,7 +36,7 @@ jobs:
           node-version: '20'
 
       - name: Install Playwright Chromium (only when browser session secret is set)
-        if: ${{ inputs.dry_run != true && inputs.target != 'personal' }}
+        if: ${{ inputs.dry_run != true && (inputs.target || vars.LINKEDIN_TARGET || 'all') != 'personal' }}
         env:
           LINKEDIN_AUTH_JSON: ${{ secrets.LINKEDIN_AUTH_JSON }}
           LINKEDIN_AUTH_DATA: ${{ secrets.LINKEDIN_AUTH_DATA }}
@@ -63,9 +63,10 @@ jobs:
           LINKEDIN_LI_AT: ${{ secrets.LINKEDIN_LI_AT }}
           LINKEDIN_COMPANY_URL: ${{ secrets.LINKEDIN_COMPANY_URL }}
           LINKEDIN_COMPANY_ORG_IDS: ${{ secrets.LINKEDIN_COMPANY_ORG_IDS }}
-          LINKEDIN_TARGET: ${{ inputs.target || 'all' }}
+          DRY_RUN: ${{ inputs.dry_run || false }}
+          LINKEDIN_TARGET: ${{ inputs.target || vars.LINKEDIN_TARGET || 'all' }}
         run: |
-          if [ "${{ inputs.dry_run }}" = "true" ]; then
+          if [ "$DRY_RUN" = "true" ]; then
             node scripts/post-to-linkedin.mjs --dry-run
           else
             node scripts/post-to-linkedin.mjs

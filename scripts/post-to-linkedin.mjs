@@ -552,6 +552,18 @@ function hasPlaywrightAuthConfigured() {
   return Boolean(envAuth.trim() || envLiAt.trim() || fs.existsSync(localAuthPath));
 }
 
+function normalizeCookieSameSite(cookie) {
+  if (!cookie || typeof cookie !== "object" || cookie.sameSite === undefined) {
+    return cookie;
+  }
+  const lower = String(cookie.sameSite).trim().toLowerCase();
+  let sameSite = cookie.sameSite;
+  if (lower === "strict") sameSite = "Strict";
+  else if (lower === "lax" || lower === "unspecified") sameSite = "Lax";
+  else if (lower === "none" || lower === "no_restriction") sameSite = "None";
+  return sameSite === cookie.sameSite ? cookie : { ...cookie, sameSite };
+}
+
 function parseAuthStorageState(rawAuth) {
   const trimmed = rawAuth.trim();
   const tryParse = (text) => {
@@ -559,7 +571,8 @@ function parseAuthStorageState(rawAuth) {
     if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.cookies)) {
       throw new Error("Storage state JSON must contain a cookies array");
     }
-    const liAtCookies = parsed.cookies.filter(
+    const normalizedCookies = parsed.cookies.map(normalizeCookieSameSite);
+    const liAtCookies = normalizedCookies.filter(
       (c) => c?.name === "li_at" && c?.value && typeof c.domain === "string" && c.domain.includes("linkedin.com")
     );
     if (liAtCookies.length === 0) {
@@ -570,7 +583,7 @@ function parseAuthStorageState(rawAuth) {
     if (!activeLiAt) {
       throw new Error("LinkedIn `li_at` cookie inside storage state is expired.");
     }
-    return parsed;
+    return { ...parsed, cookies: normalizedCookies };
   };
 
   try {
@@ -589,12 +602,13 @@ function parseAuthStorageState(rawAuth) {
 }
 
 function buildStorageStateFromLiAt(liAtToken) {
+  const cleaned = liAtToken.trim().replace(/^li_at=/i, "").replace(/^["']|["']$/g, "");
   const expires = Math.floor(Date.now() / 1000) + 365 * 24 * 60 * 60;
   return {
     cookies: [
       {
         name: "li_at",
-        value: liAtToken.trim(),
+        value: cleaned,
         domain: ".www.linkedin.com",
         path: "/",
         expires,
@@ -784,7 +798,7 @@ async function openCompanyPostComposer(page, target) {
     // Strategy 1: Direct "Start a post" / "Create a post" trigger on the Company Admin feed/posts page
     const clickedDirect = await clickFirstVisible(
       [
-        page.getByRole("button", { name: /^(start|create|share) a post/i }),
+        page.getByRole("button", { name: /^(start|create|share)(?: a)? post/i }),
         page.locator("button.share-box-feed-entry__trigger"),
         page.locator('[role="button"]:has-text("Start a post"), [role="button"]:has-text("Create a post")'),
       ],
@@ -810,8 +824,8 @@ async function openCompanyPostComposer(page, target) {
 
       const clickedMenuOption = await clickFirstVisible(
         [
-          page.getByRole("menuitem", { name: /^(start|create) a post/i }),
-          page.getByRole("button", { name: /^(start|create) a post/i }),
+          page.getByRole("menuitem", { name: /^(start|create)(?: a)? post/i }),
+          page.getByRole("button", { name: /^(start|create)(?: a)? post/i }),
           page.locator('[role="dialog"] button:has-text("Start a post"), [role="menu"] :text-is("Start a post")'),
           page.getByText("Start a post", { exact: true }),
           page.getByText("Create a post", { exact: true }),
@@ -1079,6 +1093,16 @@ async function postCompanyPagesWithPlaywright(postText, companyPages) {
   return { successCount, failures };
 }
 
+function isMissingOrganizationPermissionError(err) {
+  const msg = err?.message || String(err || "");
+  return (
+    msg.includes("403") ||
+    msg.includes("ACCESS_DENIED") ||
+    msg.includes("Organization Or Events permissions") ||
+    (msg.includes("400") && /organization/i.test(msg) && /permission/i.test(msg))
+  );
+}
+
 async function main() {
   console.log(`\n🏎️  Formula 1 Telemetry LinkedIn Auto-Poster (${new Date().toISOString()})`);
   console.log("═".repeat(65));
@@ -1152,9 +1176,10 @@ async function main() {
       }
     }
 
+    let orgPermissionDeniedForAccount = false;
     for (let i = 0; i < targets.length; i++) {
       const target = targets[i];
-      if (target.orgId && publishedOrgIds.has(target.orgId)) continue;
+      if (target.orgId && (publishedOrgIds.has(target.orgId) || orgPermissionDeniedForAccount)) continue;
       if (i > 0) await new Promise((r) => setTimeout(r, 8000));
       try {
         console.log(`\n📤 Posting via LinkedIn REST API to ${target.label} (${target.urn})...`);
@@ -1167,17 +1192,27 @@ async function main() {
           personalPublished++;
         }
       } catch (err) {
-        const isMissingOrgScope =
-          target.orgId && (err.message.includes("403") || err.message.includes("ACCESS_DENIED"));
+        const isMissingOrgScope = Boolean(target.orgId && isMissingOrganizationPermissionError(err));
         if (isMissingOrgScope) {
-          console.warn(
-            `   ⚠️ REST publish skipped/denied for ${target.label}: OAuth token lacks w_organization_social (Community Management API). Will fall back to Playwright if LINKEDIN_AUTH_JSON is set.`
-          );
+          orgPermissionDeniedForAccount = true;
+          if (hasAuthJson) {
+            console.warn(
+              `   ⚠️ REST publish skipped for ${target.label}: OAuth token lacks w_organization_social (Community Management API). Falling back to Playwright browser session.`
+            );
+          } else {
+            console.warn(
+              `   ⚠️ REST publish denied for ${target.label}: OAuth token lacks w_organization_social (Community Management API). Authorize with ?org=1 / \`npm run linkedin:auth -- --org\` once approved, or configure LINKEDIN_AUTH_JSON.`
+            );
+          }
         } else {
           console.error(`   ❌ REST publish failed for ${target.label}: ${err.message}`);
         }
         if (target.orgId) {
-          companyErrors.push(`${target.label}: ${err.message}`);
+          companyErrors.push(
+            isMissingOrgScope
+              ? `${target.label}: REST token lacks w_organization_social (Community Management API).`
+              : `${target.label}: ${err.message}`
+          );
         }
       }
     }
@@ -1220,6 +1255,7 @@ async function main() {
 export {
   assertLinkedInAuthenticated,
   buildStorageStateFromLiAt,
+  isMissingOrganizationPermissionError,
   openCompanyPostComposer,
   parseAuthStorageState,
   publishInComposerModal,

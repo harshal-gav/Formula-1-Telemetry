@@ -49,23 +49,32 @@ async function main() {
   console.log("\n🔐 Sign into LinkedIn in the open Chromium window (admin account of Formula 1 Telemetry page).");
   console.log("⏳ Waiting until you reach /feed or /company (or press ENTER in terminal)...\n");
 
-  await Promise.race([
-    page
-      .waitForURL(
-        (u) => {
-          const s = u.toString();
-          return s.includes("/feed") || s.includes("/company") || s.includes("/mynetwork");
-        },
-        { timeout: 300000 }
-      )
-      .catch(() => {}),
-    new Promise((resolve) => {
-      if (process.stdin.isTTY) {
-        process.stdin.resume();
-        process.stdin.once("data", resolve);
-      }
-    }),
-  ]);
+  let onStdinData = null;
+  try {
+    await Promise.race([
+      page
+        .waitForURL(
+          (u) => {
+            const s = u.toString();
+            return s.includes("/feed") || s.includes("/company") || s.includes("/mynetwork");
+          },
+          { timeout: 300000 }
+        )
+        .catch(() => {}),
+      new Promise((resolve) => {
+        if (process.stdin.isTTY) {
+          onStdinData = resolve;
+          process.stdin.resume();
+          process.stdin.once("data", onStdinData);
+        }
+      }),
+    ]);
+  } finally {
+    if (onStdinData) {
+      process.stdin.removeListener("data", onStdinData);
+      process.stdin.pause();
+    }
+  }
 
   await page.waitForTimeout(3000).catch(() => {});
   const rawState = await context.storageState();
