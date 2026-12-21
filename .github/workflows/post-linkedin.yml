@@ -1,9 +1,10 @@
 name: Post to LinkedIn (Formula 1 Telemetry Promotion)
 
 on:
-  schedule:
-    # Run every 4-5 hours at off-peak minute 23 (00:23, 05:23, 10:23, 15:23, 20:23 UTC) to avoid minute-0 queue drops
-    - cron: '23 */5 * * *'
+  # Schedule disabled; manual runs via workflow_dispatch remain active
+  # schedule:
+  #   # Run every 4-5 hours at off-peak minute 23 (00:23, 05:23, 10:23, 15:23, 20:23 UTC) to avoid minute-0 queue drops
+  #   - cron: '23 */5 * * *'
   workflow_dispatch:
     inputs:
       dry_run:
